@@ -4,8 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "node init && vite",
+    "build": "node init && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "security:check": "node scripts/security-check.mjs",
@@ -30,7 +30,7 @@
     "react-redux": "9.3.0",
     "react-router-dom": "7.18.4",
     "react-time-picker": "8.0.3",
-    "sweetalert2": "11.26.24",
+    "sweetalert2": "11.26.25",
     "tailwindcss": "4.3.0"
   },
   "devDependencies": {
