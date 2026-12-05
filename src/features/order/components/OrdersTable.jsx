@@ -175,7 +175,7 @@ export default function OrdersTable({ rows, onActionClick, onRowClick }) {
                 />
               </td>
               <td className="px-4 py-4 text-[16px] font-extrabold text-[#1c1510]">
-                <span className="order-reference">{row.displayId || row.id}</span><OrderOfferBadge orderId={row.rawId || row.id}/>
+                <span className="order-reference">{row.displayId || row.id}</span>{row.invoiceNumberStatus === "DRAFT_REFERENCE" && <span className="ml-1 text-xs text-[#8a786b]">{t("orders.draftReference", { defaultValue: "Draft" })}</span>}<OrderOfferBadge orderId={row.rawId || row.id}/>
               </td>
               <td className="px-4 py-4 text-[15px] font-bold text-[#17120e]">
                 {translateCustomerLabel(t, row.customer)}
@@ -216,10 +216,12 @@ export default function OrdersTable({ rows, onActionClick, onRowClick }) {
                       <button
                         className={
                           action.label === "Accept"
-                            ? "inline-flex min-h-[34px] cursor-pointer items-center rounded-[9px] bg-[#2ca24f] px-3 text-[12px] font-bold text-white transition hover:bg-[#21873f]"
+                            ? "inline-flex min-h-[34px] cursor-pointer items-center rounded-[9px] bg-[#2ca24f] px-3 text-[12px] font-bold text-white transition hover:bg-[#21873f] disabled:cursor-not-allowed disabled:opacity-40"
                             : "inline-flex min-h-[34px] cursor-pointer items-center rounded-[9px] border border-[#e4d9cf] bg-white px-3 text-[12px] font-bold text-[#dc2626] transition hover:border-[#ffd0cc] hover:bg-[#fff2f1]"
                         }
                         key={action.label}
+                        disabled={action.label === "Accept" && row.canVendorAccept === false}
+                        title={action.label === "Accept" && row.canVendorAccept === false ? row.vendorAcceptIneligibilityReason || t("orders.paymentNotSecured", { defaultValue: "Payment setup is required before acceptance." }) : undefined}
                         onClick={() => onActionClick(row, action)}
                         type="button"
                       >

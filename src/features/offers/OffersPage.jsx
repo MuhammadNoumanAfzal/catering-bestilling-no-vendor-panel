@@ -107,9 +107,9 @@ function OfferWorkspace() {
   const requestRevision=request.revision;
   const decision=await Swal.fire({
    titleText:text('Accept requested price?', 'Godta \u00f8nsket pris?'),
-   text:text('Send the customer an offer at '+formatMoney(quote.pricePerPerson,text)+' per person. The customer must confirm it before checkout. Valid from when sent. Choose validity from 1 to 30 days. Times are shown in Norway time.', 'Send kunden et tilbud p\u00e5 '+formatMoney(quote.pricePerPerson,text)+' per person. Kunden m\u00e5 bekrefte f\u00f8r betaling. Gyldig fra sending. Velg gyldighet fra 1 til 30 dager. Tidspunkter vises i norsk tid.'),
-   input:'number',inputLabel:text('Offer valid for (days, 1-30)','Tilbudet gjelder i (dager, 1-30)'),inputAttributes:{min:'1',max:'30',step:'1',inputmode:'numeric'},inputValue:'5',
-   showCancelButton:true,confirmButtonText:text('Accept and send offer', 'Godta og send tilbud'),cancelButtonText:text('Cancel','Avbryt'),
+   text:text('Send an offer for '+formatMoney(quote.pricePerPerson,text)+' per person?', 'Send et tilbud p\u00e5 '+formatMoney(quote.pricePerPerson,text)+' per person?'),
+   input:'number',inputLabel:text('Valid for (1?30 days)','Gyldig i (1?30 dager)'),inputAttributes:{min:'1',max:'30',step:'1',inputmode:'numeric'},inputValue:'5',
+   showCancelButton:true,confirmButtonText:text('Send offer', 'Send tilbud'),cancelButtonText:text('Cancel','Avbryt'),
    confirmButtonColor:'#cf6e38',background:'#fffaf6',color:'#201b17',reverseButtons:true,
    preConfirm:value=>{
     if(!validOfferDuration(value)){Swal.showValidationMessage(text('Enter a whole number from 1 to 30 days.','Skriv et heltall fra 1 til 30 dager.'));return false;}

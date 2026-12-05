@@ -379,6 +379,8 @@ export const GET_VENDOR_ORDER_MODIFICATION_REQUESTS_QUERY = `
       id
       status
       reason
+      customerNote
+      rejectionReason
       vendorNote
       customerResponse
       requestedBy
@@ -388,6 +390,14 @@ export const GET_VENDOR_ORDER_MODIFICATION_REQUESTS_QUERY = `
       newTotal
       priceDelta
       appliedInvoiceRevision
+      outstandingGap
+      paymentExpiresAt
+      paymentAdjustmentState
+      requiresCustomerReauthorization
+      appliedAt
+      canApprove
+      canReject
+      eligibilityReason
       requiresAdditionalPayment
       refundableAmount
       currentSnapshot {
@@ -431,8 +441,8 @@ export const GET_VENDOR_ORDER_DETAIL_ENRICHED_QUERY =
   );
 
 export const APPROVE_ORDER_MODIFICATION_REQUEST_MUTATION = `
-  mutation ApproveOrderModificationRequest($requestId: ID!, $note: String) {
-    approveOrderModificationRequest(requestId: $requestId, note: $note) {
+  mutation ApproveOrderModificationRequest($requestId: ID!, $note: String, $expectedInvoiceRevision:Int!, $idempotencyKey:String!) {
+    approveOrderModificationRequest(requestId: $requestId, note: $note, expectedInvoiceRevision:$expectedInvoiceRevision, idempotencyKey:$idempotencyKey) {
       success
       message
       order {
@@ -455,8 +465,8 @@ export const APPROVE_ORDER_MODIFICATION_REQUEST_MUTATION = `
 `;
 
 export const REJECT_ORDER_MODIFICATION_REQUEST_MUTATION = `
-  mutation RejectOrderModificationRequest($requestId: ID!, $reason: String!) {
-    rejectOrderModificationRequest(requestId: $requestId, reason: $reason) {
+  mutation RejectOrderModificationRequest($requestId: ID!, $reason: String!, $expectedInvoiceRevision:Int!, $idempotencyKey:String!) {
+    rejectOrderModificationRequest(requestId: $requestId, reason: $reason, expectedInvoiceRevision:$expectedInvoiceRevision, idempotencyKey:$idempotencyKey) {
       success
       message
       request {

@@ -1,0 +1,90 @@
+﻿ORDER #57 — DUPLICATE CUSTOMER APPROVAL SCREEN AND PAYMENT STATE AUDIT
+2 December 2026
+
+Please investigate READ-ONLY and provide a sanitized response. Do not approve or
+reject requests, create payment sessions, charge, refund, send mail, or alter #57.
+Use dedicated sandbox orders for all subsequent mutation and provider tests.
+
+OBSERVED
+Customer requested 14 guests and a changed time. Vendor panel shows latest customer
+request APPROVED, outstanding 800 NOK, AWAITING_REAUTHORIZATION and appliedAt / an
+applied invoice revision. Customer panel displays "Review the vendor's requested
+changes" with Accept/Reject and the same proposed 14 guests/time; its order summary
+still shows 2,000 NOK. The customer-side card reads pendingVendorAdjustment. It is
+not yet established whether this is an unrelated adjustment, a duplicate generated
+by the backend, stale response/cache, or an incorrect frontend interpretation.
+No screenshot establishes that money was held, captured or actually applied.
+
+READ-ONLY GRAPHQL — owning customer, then assigned vendor if permitted
+query DuplicateModificationAudit($id: ID!) {
+  clientOrder(id: $id) {
+    id status invoiceRevision eventDate eventTime personCount grandTotal currency
+    customerPaymentStatus authorizedAmount capturedAmount refundedAmount outstandingAmount
+    pendingVendorAdjustment {
+      id status reason vendorNote createdOn proposedEventDate
+      proposedDeliveryWindowStart proposedDeliveryWindowEnd proposedGuestCount
+      proposedAddressLine1 proposedAddressLine2 proposedCity proposedPostalCode
+      oldTotal newTotal
+    }
+    latestVendorAdjustment {
+      id status reason vendorNote customerResponse createdOn proposedEventDate
+      proposedDeliveryWindowStart proposedDeliveryWindowEnd proposedGuestCount
+      proposedAddressLine1 proposedAddressLine2 proposedCity proposedPostalCode
+      oldTotal newTotal
+    }
+    pendingModificationRequest {
+      id status requestedBy createdOn outstandingGap paymentAdjustmentState
+      requiresCustomerReauthorization paymentExpiresAt appliedAt
+      currentSnapshot { eventDate eventTime personCount }
+      proposedSnapshot { eventDate eventTime personCount }
+    }
+    latestModificationRequest {
+      id status requestedBy createdOn resolvedOn outstandingGap paymentAdjustmentState
+      requiresCustomerReauthorization paymentExpiresAt appliedAt
+    }
+  }
+}
+Variables: {"id":"57"}
+If a selected field is unavailable, provide actual deployed SDL and equivalent
+query; do not guess fields. Omit addresses/notes from shared responses if sensitive.
+Do not send payment URLs, credentials, tokens, card data or full provider IDs.
+
+PLEASE ANSWER WITH EVIDENCE
+1. Deployed commit and environment; customer/vendor query responses including IDs,
+   requester/actor, statuses, timestamps and proposed terms. Are the adjustment and
+   customer request linked? Provide explicit relationship ID/type and audit events.
+   Is pendingVendorAdjustment an independent vendor request, stale, or a duplicate?
+2. Exact transition sequence for this request: customer submission, vendor approval,
+   slot allocation, original/current terms and invoice revision, outstanding amount,
+   payment requirement and application. Explain APPROVED + appliedAt while payment
+   state is AWAITING_REAUTHORIZATION. Was appliedAt set before provider confirmation?
+3. For a customer-initiated request, vendor approval must not create a second
+   customer approval step for the same change. A real independently initiated vendor
+   request must remain reviewable; identify origin using authoritative server fields,
+   not matching price/date alone. Supply exact fields and allowed-action semantics.
+4. Confirm whether the original or proposed order terms should be shown while 800
+   NOK remains outstanding. If this is a reserved order requiring an additional
+   authorization, preserve original terms until successful verified provider event;
+   payment link/session must use the full server-calculated outstanding gap. Explain
+   any different policy for an order whose initial payment is itself unconfirmed.
+5. Ensure appliedAt/revision accurately indicate actual application; approval,
+   session creation and browser return alone must not imply provider success.
+   Specify recovery for any already-applied but unsecured change, including admin
+   review/reconciliation. Do not silently change order #57 during investigation.
+6. Verify permission, revision, idempotency and atomic state changes; late/duplicate
+   or out-of-order webhooks, withdrawal/cancellation, old adjustments and refreshes
+   must not reapply terms, duplicate charges or show an invalid action.
+7. Confirm the same-slot capacity issue previously reported in
+   docs/order-57-modification-slot-backend.txt and return its fix/test evidence.
+8. For the rejected Dintero session and vendor visibility issue, also answer
+   docs/order-57-payment-session-backend.txt with provider/server evidence.
+
+SANDBOX ACCEPTANCE (dedicated order, only after environment verified)
+- Customer requests guest/time change -> vendor approves -> customer sees the
+  correct status, not an invitation to approve their own request again.
+- Exercise payment-required, zero-difference and declined/withdrawn flows; verify
+  authoritative terms, revision and ledger before/after actual provider webhook.
+- Separately create a genuine vendor-originated request and verify customer can
+  review it once. Test stale adjustment, reload, duplicate events and two accounts.
+- Return sanitized request/adjustment IDs, chronological state transitions,
+  provider event IDs/status and deployed commit. Share no secrets or payment links.

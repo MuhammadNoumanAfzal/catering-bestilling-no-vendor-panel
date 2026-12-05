@@ -1,0 +1,37 @@
+ORDER #57: REJECTED CHANGE AND ORDER STATUS
+
+ADDITIONAL: ORDER STATUS AFTER REJECTION (READ-ONLY)
+Both panels previously inferred Canceled from latestVendorAdjustment being REJECTED,
+independently of actual order status. Frontend has removed that inference. A genuine
+server-canceled order must still display Canceled; do not reactivate #57 as a test.
+Please report raw clientOrder.status, associated vendor Order.status, status history
+with timestamps/actor/reason, cancellation timestamp/reason, availableActions,
+canModify and payment ledger. Confirm whether any cancellation occurred separately
+(e.g. nonpayment scheduler) or rejection changed order status. Provide event/job
+correlation IDs with sanitized logs and payment provider reconciliation.
+Expected: rejecting a change alone leaves the current order and its booked terms
+unchanged, unless an independent valid cancellation applies. Protect genuine
+cancellation and nonpayment rules; never cancel a held/captured order for nonpayment.
+Return exact schema/operations to retrieve cancellation reason and server-authorized
+actions, and test request rejection vs independent cancellation, concurrent updates,
+stale responses and customer/vendor consistent status on dedicated sandbox orders.
+The customer reason is read from latestModificationRequest.rejectionReason; confirm
+this is returned to the owning customer after vendor rejection, and translate only
+standard codes server-side rather than altering the vendor's free-text reason.
+
+READ-ONLY CUSTOMER QUERY (owning customer)
+query RejectionOrderStatusAudit($id: ID!) {
+  clientOrder(id: $id) {
+    id status invoiceRevision eventDate eventTime personCount grandTotal
+    customerPaymentStatus authorizedAmount capturedAmount refundedAmount outstandingAmount
+    canModify modificationIneligibilityReason
+    pendingModificationRequest { id status requestedBy }
+    latestModificationRequest { id status requestedBy rejectionReason paymentAdjustmentState }
+    pendingVendorAdjustment { id status }
+    latestVendorAdjustment { id status }
+  }
+}
+Variables: {"id":"57"}
+If fields are unavailable, provide the deployed schema and an equivalent authorized
+read-only query. Run the corresponding vendor-order query as the assigned vendor.
+Do not modify order #57 or send credentials, tokens or payment links.

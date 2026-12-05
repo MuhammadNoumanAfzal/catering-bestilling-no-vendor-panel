@@ -1,3 +1,5 @@
+import { requireVendorPaymentEligibility } from '../utils/vendorPaymentGate.js';
+import { validateModificationDecision } from '../utils/modificationReview.js';
 import { persistVendorOrderStatus } from "../utils/orderLifecycle.js";
 import { executeProtectedGraphqlRequest } from "../../../app/api/protectedGraphqlClient";
 import {
@@ -88,8 +90,13 @@ function unwrapMutationResult(result, key, fallbackMessage) {
   return payload;
 }
 
-export function getVendorOrdersPage(variables = {}) {
-  return executeProtectedGraphqlRequest(GET_VENDOR_ORDERS_QUERY, {
+export async function getVendorOrdersPage(variables = {}) {
+  let query = GET_VENDOR_ORDERS_QUERY;
+  try {
+    const data = await executeProtectedGraphqlRequest('query VendorPaymentGateCapability { paymentCapabilities { apiVersion supportsVendorOrderPaymentGate } }');
+    if (data?.paymentCapabilities?.supportsVendorOrderPaymentGate === true) query = query.replace('customerPaymentStatus', 'customerPaymentStatus vendorVisibility canVendorAccept vendorAcceptIneligibilityReason invoiceNumberStatus');
+  } catch { /* Keep the order list readable on older servers. */ }
+  return executeProtectedGraphqlRequest(query, {
     first: PAGE_SIZE,
     ...variables,
   });
@@ -243,6 +250,9 @@ export async function getVendorOrderModificationRequests(orderId) {
 }
 
 export async function updateVendorOrderStatus(input) {
+  if (["CONFIRMED", "ACCEPTED", "ACCEPT"].includes(String(input.status).toUpperCase())) {
+    await requireVendorPaymentEligibility(executeProtectedGraphqlRequest, input.id);
+  }
   return persistVendorOrderStatus(async ({ id, status, note }) => {
     const result = await executeProtectedGraphqlRequest(UPDATE_VENDOR_ORDER_STATUS_MUTATION, { id, status, note });
     return unwrapMutationResult(result, "updateVendorOrderStatus", "Unable to update the order status.");
@@ -265,10 +275,11 @@ export async function createVendorOrderAdjustment(input) {
   );
 }
 
-export async function approveOrderModificationRequest({ requestId, note = "" }) {
+export async function approveOrderModificationRequest({ requestId, note = "", expectedInvoiceRevision, idempotencyKey }) {
+  validateModificationDecision({requestId,expectedInvoiceRevision,idempotencyKey});
   const result = await executeProtectedGraphqlRequest(
     APPROVE_ORDER_MODIFICATION_REQUEST_MUTATION,
-    { requestId, note: note || null },
+    { requestId, note: note || null, expectedInvoiceRevision, idempotencyKey },
   );
 
   return unwrapMutationResult(
@@ -278,10 +289,11 @@ export async function approveOrderModificationRequest({ requestId, note = "" }) 
   );
 }
 
-export async function rejectOrderModificationRequest({ requestId, reason }) {
+export async function rejectOrderModificationRequest({ requestId, reason, expectedInvoiceRevision, idempotencyKey }) {
+  validateModificationDecision({requestId,expectedInvoiceRevision,idempotencyKey});
   const result = await executeProtectedGraphqlRequest(
     REJECT_ORDER_MODIFICATION_REQUEST_MUTATION,
-    { requestId, reason },
+    { requestId, reason, expectedInvoiceRevision, idempotencyKey },
   );
 
   return unwrapMutationResult(

@@ -1,0 +1,339 @@
+﻿DINTERO PAYMENT POLICY - FRONTEND INTEGRATION AND REQUIRED BACKEND CONTRACT
+1 December 2026
+Customer repo: catering-bestilling-no; vendor repo: catering-bestilling-no-vendor-panel.
+This is the single handoff for the client's eight payment requirements.
+
+CURRENT STATE / RELEASE BOUNDARY
+Frontend now has Norway-only address UI/validation; four-digit text postcodes;
+payment terms; capability-gated method selection and keep-card consent; customer
+payment schedule, complaint reporting and saved-card removal; vendor read-only
+schedule/commission display; distinct scheduled/invoice-approved/held/captured
+states. No browser hold/capture/refund scheduler or fake payment success exists.
+
+Public schema checked on 1 December 2026:
+PlaceClientOrderInput has companyName equivalent corporateName, organizationNumber,
+paymentMethod, addresses, items and returnUrl. It has NO paymentPreferences.
+CreateDinteroCheckoutSessionInput has orderId, adjustmentId, isDifferencePayment,
+returnUrl, callbackUrl. It has NO method/retention consent input.
+ClientOrderType has existing payment status/ledger fields, but NO paymentLifecycle.
+checkoutPaymentOptions, reportOrderPaymentComplaint and deleteOrderSavedCard are
+NOT currently deployed. New controls stay unavailable until the exact contract
+below is deployed. Existing secure Dintero checkout remains available.
+Schema introspection being disabled also leaves new controls unavailable; supply
+an equivalent versioned capability endpoint if introspection will be disabled.
+
+Do not label this payment flow production-ready until backend/provider settings,
+workers, webhooks, invoice approval and sandbox end-to-end evidence are verified.
+
+1. NORWAY ONLY
+- Server always persists delivery country NO; reject explicit non-NO addresses.
+- Delivery and invoice postcode are strings matching ^[0-9]{4}$, including 0001.
+- Validate actual delivery area/address; four digits alone do not prove coverage.
+- Existing frontend omits country from legacy input because there is no field;
+  enforce/default NO server-side, never infer another country from browser locale.
+
+2. CARD TOKENS AND CONSENT
+- Card entry stays entirely in Dintero hosted/embedded checkout. No PAN/CVV in app
+  state, logs, database, analytics, support messages or localStorage.
+- Store provider token securely server-side; expose only brand, last4 and consent.
+- Default keepCard=false. Record authenticated actor, consent text/policy version,
+  timestamp and order scope. Separate temporary order credential from an opted-in
+  customer saved credential; deleting one must not delete another order's token.
+- After final capture/payment or cancellation, remove the temporary credential
+  unless customer explicitly opted to keep it. AUTHORIZED is not final payment.
+- Confirm Dintero merchant-initiated/tokenization permissions and customer mandate;
+  a token alone is not permission to charge. Retain only necessary audit references.
+- Provider deletion must be durable/retried and idempotent; UI claims deletion only
+  after backend success. Delete endpoint cannot remove someone else's credential.
+
+3. HOLD SCHEDULE (SERVER UTC, DISPLAY EUROPE/OSLO)
+- Vendor notice limit <=72 hours: authorization day = event minus5 days.
+- Vendor notice limit >72 hours: authorization day = event minus7 days.
+- If checkout time >= authorization day, obtain authorization at checkout.
+- Future card orders tokenize/validate the card now and authorize at scheduled time.
+- Snapshot vendor limit and payment-policy version per order; re-evaluate safely
+  after approved date/amount changes. Clarify elapsed-hour versus Norway calendar-
+  day arithmetic and DST boundaries; frontend displays returned ISO instants only.
+- Scheduler must run with browser closed, recover missed jobs and lock each order.
+- Verify actual authorization expiry covers delivery plus24h. A 7-day-before hold
+  does NOT by itself guarantee it remains valid through day-after-delivery capture.
+  Obtain provider confirmation/reauthorization strategy, not browser assumptions.
+  Provider reference: https://support.dintero.com/en/knowledge-base/duration-of-authorizations
+
+4. VIPPS AND RECOVERY LINKS
+- Future Vipps order: schedule durable email link on hold day; late order approves
+  at checkout. Do not claim Vipps funds held until verified provider webhook.
+- Failed card hold: persist action-required state, email a safe payment link and
+  reminder with deadline; bell/customer/vendor status must agree.
+- Payment links reference existing order/revision/amount; no duplicate order.
+- Frontend follows only approved HTTPS Dintero hosted URLs. Send actionUrl using
+  checkout.dintero.com or checkout.api.dintero.com; never arbitrary external URLs.
+- Invoice-declined recovery session offers card/Vipps for SAME order, with no
+  duplicate invoice authorization or accidental invoice capture.
+- Durable outbox email after commit; deduplicate event+recipient+channel and provide
+  actual delivery/bounce evidence. SMTP250 is only provider acceptance.
+  Provider reference: https://support.dintero.com/en/knowledge-base/send-payment-link
+
+5. NONPAYMENT CANCELLATION
+- If unpaid/unheld at event minus72h, auto-cancel and notify both parties.
+- NEVER perform this automatic nonpayment cancellation if verified funds are held
+  or already captured, or approved invoice covers payment. Lock/recheck ledger and
+  provider reconciliation immediately before cancellation; UNKNOWN is not unpaid.
+- Confirm policy for new orders placed INSIDE72h and payment in progress at deadline:
+  grace period/checkout timeout/manual review required; do not instantly cancel a
+  valid late checkout while authorization webhook is arriving.
+- Explicit customer/vendor cancellation is a separate workflow with fees below.
+
+6. COMPANY INVOICE - TWO/BILLIE
+- supportedMethods includes INVOICE only for eligible corporate orders with valid
+  company name and Norwegian organization number verified server-side.
+- Enable only merchant-approved Dintero provider products. Return actual provider,
+  approval state/expiry and user-safe reason. Never assume Two and Billie are both
+  supported/enabled for this merchant or every order.
+- Approval happens at checkout; declined -> explain and offer card/Vipps, no hold
+  for approved invoice. Do not confuse provider invoice with an invoice PDF or
+  manual bank transfer. invoice-approved does NOT mean money captured.
+- Capture24h after verified delivery, unless complaint/admin pause. Provider then
+  issues company invoice according to confirmed Dintero contract.
+- Long-future approval validity is UNKNOWN until Dintero confirms. Exclude INVOICE
+  for unsupported event horizons or require explicit reapproval workflow. Never
+  invent approval expiry, guarantee provider approval or silently change method.
+
+7. DELIVERY, COMPLAINTS, CAPTURE, COMMISSION
+- Capture due = actual verified deliveredAt +24h, not scheduled event time alone.
+- Customer complaint before deadline persists atomically and pauses capture/payout
+  until admin decision. Complaint and capture job must share concurrency protection.
+- Late complaint follows explicit support policy; do not promise undoing capture.
+- Admin decision can resume capture, partial refund/release, full refund or continue
+  review. Require authorization, fresh payment revision, reason, idempotency and
+  audit. Browser NEVER supplies authoritative payable/refund/split amounts.
+- Default vendor88% / platform12%. Define exact commission base, VAT, delivery,
+  tip treatment and provider fees. Expose server-calculated vendor/platform amounts.
+- Admin can change commission via versioned policy. Snapshot rate per order; define
+  whether any existing order can be explicitly repriced with audit/consent. Never
+  silently alter previously agreed settlement by reading a changed global rate.
+- Provider webhook success is payment authority, not browser return URL.
+
+8. EXPLICIT CANCELLATION / REFUND
+- >72h before event: capture0, release hold.
+- 24h <= time remaining <=72h: capture50%, release remainder.
+- <24h: capture100%.
+- If already captured, calculate corresponding original-method refund rather than
+  capturing again. Confirm rounding/eligible fee base and exactly72h/24h tests.
+- Refund to original card/Vipps/invoice through provider-supported operations.
+- Frontend never calls a generic mark-paid mutation as a financial substitute.
+
+EXACT NEW CONTRACT FRONTEND IS PREPARED TO USE (PROPOSED, NOT DEPLOYED)
+If different names/types are preferred, return exact SDL before frontend release.
+All instants: ISO8601 with Z/offset. All money: authoritative NOK Decimal.
+
+enum CheckoutPaymentChoice { CARD VIPPS INVOICE }
+input CheckoutPaymentPreferencesInput {
+  method: CheckoutPaymentChoice!
+  keepCard: Boolean! # default false in UI; CARD only and explicit opt-in
+  policyVersion: String!
+}
+# Add to existing PlaceClientOrderInput:
+# paymentPreferences: CheckoutPaymentPreferencesInput
+# Preserve paymentMethod:"DINTERO"; preferences selects provider product.
+# Do not require preference input from old clients until migration policy is agreed.
+
+type CheckoutPaymentOptionsType {
+  policyVersion: String!
+  supportedMethods: [CheckoutPaymentChoice!]!
+  canKeepCard: Boolean!
+  unavailableReason: String
+  authorizationScheduledAt: DateTime
+  authorizationRequiredNow: Boolean!
+  invoiceApprovalValidityMessage: String
+}
+extend type Query {
+  checkoutPaymentOptions(input: CheckoutPreviewInput!): CheckoutPaymentOptionsType!
+}
+# Existing CheckoutPreviewInput includes vendor, delivery context, guests, items.
+# Bind eligibility to authenticated customer, real cart, event and provider config.
+# Frontend requests per vendor and uses intersection for a multi-vendor checkout.
+# placeClientOrder must revalidate every option, revision/policy, identity and price.
+
+type SafeSavedCardType {
+  brand: String!
+  last4: String!
+  retainedByCustomer: Boolean!
+}
+type OrderPaymentLifecycleType {
+  revision: String!
+  method: CheckoutPaymentChoice!
+  state: String!
+  authorizationScheduledAt: DateTime
+  authorizationExpiresAt: DateTime
+  paymentDueAt: DateTime
+  reminderScheduledAt: DateTime
+  cancellationDeadline: DateTime
+  captureScheduledAt: DateTime
+  complaintDeadline: DateTime
+  capturePaused: Boolean!
+  invoiceProvider: String
+  invoiceApprovalState: String
+  invoiceApprovalExpiresAt: DateTime
+  invoiceApprovalValidityMessage: String
+  actionRequired: Boolean!
+  actionUrl: String
+  canReportComplaint: Boolean!
+  canDeleteSavedCard: Boolean!
+  card: SafeSavedCardType
+  commissionPercent: Decimal
+  vendorAmount: Decimal
+  platformAmount: Decimal
+  refundState: String # null/NONE, PENDING, COMPLETED, FAILED (define exact enum)
+}
+extend type ClientOrderType { paymentLifecycle: OrderPaymentLifecycleType }
+# Customer sees only own safe card metadata. Vendor sees no card/token fields;
+# vendor frontend intentionally omits card selection and has no financial actions.
+# Return actionUrl only for approved actionable order/current payment revision.
+# Existing top-level customerPaymentStatus should distinguish SCHEDULED/TOKENIZED,
+# INVOICE_APPROVED, AUTHORIZED, CAPTURED/PAID, CAPTURE_PAUSED/DISPUTED, REFUNDED,
+# FAILED and PENDING. Scheduled and approved invoice are never shown as paid.
+
+type PaymentPolicyActionPayload { success: Boolean!, message: String }
+extend type Mutation {
+  reportOrderPaymentComplaint(orderId:ID!, message:String!, expectedRevision:String!,
+    idempotencyKey:String!): PaymentPolicyActionPayload!
+  deleteOrderSavedCard(orderId:ID!, expectedRevision:String!,
+    idempotencyKey:String!): PaymentPolicyActionPayload!
+}
+# Owning customer only. Enforce permissions/cutoff/state/revision in transaction.
+# Complaint report must lock out capture before returning success. Do not hold a
+# DB transaction open over provider calls; use durable idempotent outbox/webhooks.
+# A successfully saved report/removal must not become a failed mutation due to SMTP.
+
+EXECUTABLE DOCUMENTS AFTER DEPLOYMENT
+query CheckoutPaymentOptions($input:CheckoutPreviewInput!) {
+  checkoutPaymentOptions(input:$input) {
+    policyVersion supportedMethods canKeepCard unavailableReason
+    authorizationScheduledAt authorizationRequiredNow invoiceApprovalValidityMessage
+  }
+}
+# Use actual authenticated normal checkout preview input, not guessed menu totals.
+# Example resulting PlaceClientOrderInput addition (other required fields retained):
+# "paymentPreferences":{"method":"CARD","keepCard":false,"policyVersion":"<fresh>"}
+# INVOICE still requires existing corporateName + organizationNumber in place input.
+
+query OrderPaymentLifecycle($id:ID!) {
+  clientOrder(id:$id) {
+    id customerPaymentStatus authorizedAmount capturedAmount refundedAmount outstandingAmount
+    paymentLifecycle {
+      revision method state authorizationScheduledAt authorizationExpiresAt
+      paymentDueAt reminderScheduledAt cancellationDeadline captureScheduledAt
+      complaintDeadline capturePaused invoiceProvider invoiceApprovalState
+      invoiceApprovalExpiresAt invoiceApprovalValidityMessage actionRequired actionUrl
+      canReportComplaint canDeleteSavedCard card {brand last4 retainedByCustomer}
+      commissionPercent vendorAmount platformAmount refundState
+    }
+  }
+}
+# Variables: {"id":"<actual dedicated sandbox order>"}. Customer authentication.
+# Vendor uses same authorized query WITHOUT card selection.
+
+mutation ReportPaymentComplaint($orderId:ID!,$message:String!,$expectedRevision:String!,$idempotencyKey:String!) {
+  reportOrderPaymentComplaint(orderId:$orderId,message:$message,
+    expectedRevision:$expectedRevision,idempotencyKey:$idempotencyKey) {success message}
+}
+mutation DeleteSavedCard($orderId:ID!,$expectedRevision:String!,$idempotencyKey:String!) {
+  deleteOrderSavedCard(orderId:$orderId,expectedRevision:$expectedRevision,
+    idempotencyKey:$idempotencyKey) {success message}
+}
+# Variables: orderId, fresh paymentLifecycle.revision, UUID. Report also message.
+# Retries of identical action retain UUID; altered payload with reused key rejected.
+
+ADMIN CONTRACT STILL REQUIRED BEFORE ENABLING MONEY-ACTION CONTROLS
+Existing admin has allowed-actions/reconciliation/commission preview. Please return
+actual SDL, operations and sanitized responses for:
+- Complaint review queue/details, allowed decisions and current payment revision.
+- Resolve complaint with reason/expected revision/idempotency; backend calculates
+  capture/release/refund. No browser arbitrary amount or mark-paid substitute.
+- Versioned commission setting/preview/apply and exact order impact/audit rules.
+- Provider reconciliation and retry/admin-review states for failed financial jobs.
+Until supplied, existing admin workflows must not claim complaint resolution or
+commission changes implemented by these customer/vendor frontend additions.
+
+RELEASE EVIDENCE / EDGE CASES
+- Vendor limit72h vs72h+1; hold5/7 days; before/on/after hold timestamp; DST/Norway.
+- Late checkout inside72h, outbox delay, scheduler outage/recovery, browser closed.
+- Keep-card unchecked/checked, cancellation/final capture cleanup, provider deletion
+  failure/retry, shared token used by another order, customer removal, no PAN leak.
+- Card hold success/failure/expired/unknown, Vipps future link/late checkout/failure;
+  reminder, unpaid cancellation; held/captured/invoice orders never auto-cancelled.
+- Invoice private rejected, malformed/wrong company, provider decline/fallback,
+  far-future approval, expired approval and provider unavailable.
+- Delivery +24h capture; complaint just before/exactly/after deadline, simultaneous
+  capture job, admin decision/retry, no duplicate capture, payout paused correctly.
+- Cancellation at72h+1s/exact72h/24h/exact24h/24h-1s; authorized vs captured;
+  partial capture releases remainder; original-method partial/full refund.
+- Mixed-tax/add-ons/tips/commission base, policy updates, existing order snapshots.
+- Modification changes amount/date near hold/capture/cancellation cutoff; pending
+  difference payment, withdrawal/expiry plus late webhook and cancelled order.
+- Concurrent clicks, same/different UUID payload, stale revisions, duplicate and
+  out-of-order webhook, AUTHORIZED then CAPTURED without ledger double count.
+- Wrong account/vendor/admin permissions, forged amount/method/consent/return URL.
+- Actual provider sandbox transaction IDs/amounts/expiry and delivered customer/
+  vendor emails, notifications/bell, bounce/retry evidence. No secrets in handoff.
+
+Backend reply: deployed commit, exact SDL/operations/enum values, provider merchant
+approvals/limitations, agreed boundary/grace policies and sanitized sandbox proof.
+Frontend tests/builds are not evidence that provider scheduling or delivery works.
+
+ADMIN COMPLAINT UI - PREPARED CONTRACT (ALSO NOT DEPLOYED)
+An optional review panel is now prepared on the admin order details page. It stays
+hidden until BOTH the query and mutation below are advertised. It presents only
+backend-offered decisions, their server-calculated amounts and a required reason/
+confirmation. Changed review revision invalidates confirmation. Success means
+saved decision, NOT completed provider capture/refund. Existing Commission Settings
+page and updateGlobalCommission/adminCommissionSettings are reused; no new global
+commission mutation is invented by frontend.
+
+type AdminPaymentDecisionType {
+  id: ID! # immutable/revision-bound server action/quote ID, not client amount
+  label: String!
+  description: String!
+  amount: Decimal
+  currency: String
+}
+type AdminPaymentComplaintReviewType {
+  id: ID!
+  revision: String!
+  status: String!
+  message: String!
+  capturePaused: Boolean!
+  allowedDecisions: [AdminPaymentDecisionType!]!
+}
+extend type Query {
+  adminOrderPaymentComplaint(orderId:ID!): AdminPaymentComplaintReviewType
+}
+extend type Mutation {
+  adminResolvePaymentComplaint(complaintId:ID!,decisionId:ID!,reason:String!,
+    expectedRevision:String!,idempotencyKey:String!): PaymentPolicyActionPayload!
+}
+# orderId is the admin Order ID from /orders/:orderId, not assumed to be ClientOrder
+# ID. Backend must resolve the correct linked client order/payment internally.
+# Return labels/descriptions localized for admin. Lock complaint/order/provider
+# state; enforce exact decision quote, revision, amount and actor. Decisions can
+# include resume capture, refund/release or continued review as business permits.
+# Arbitrary partial amounts need a separate server preview/quote contract before
+# adding an amount-entry UI. Current frontend NEVER invents a partial refund.
+
+query AdminPaymentComplaint($orderId:ID!) {
+  adminOrderPaymentComplaint(orderId:$orderId) {
+    id revision status message capturePaused
+    allowedDecisions {id label description amount currency}
+  }
+}
+mutation ResolvePaymentComplaint($complaintId:ID!,$decisionId:ID!,$reason:String!,
+  $expectedRevision:String!,$idempotencyKey:String!) {
+  adminResolvePaymentComplaint(complaintId:$complaintId,decisionId:$decisionId,
+    reason:$reason,expectedRevision:$expectedRevision,idempotencyKey:$idempotencyKey) {
+    success message
+  }
+}
+# Test stale review/changed amount while confirmation is checked, unauthorized admin,
+# repeated decision UUID, provider error/lost response, pending async settlement,
+# and capture/refund webhook reconciliation. Do not mark paid on mere decision save.

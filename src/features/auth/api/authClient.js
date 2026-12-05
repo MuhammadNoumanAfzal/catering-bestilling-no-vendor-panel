@@ -1,9 +1,9 @@
 const DEFAULT_GRAPHQL_API_URL = "https://api.gocatering.no/graphql/";
 
-const GRAPHQL_API_URL =
+const GRAPHQL_API_URL = import.meta.env.DEV ? "/__dev_graphql" : (
   import.meta.env.VITE_GRAPHQL_API_URL ??
   import.meta.env.VITE_GRAPHQL_URL ??
-  DEFAULT_GRAPHQL_API_URL;
+  DEFAULT_GRAPHQL_API_URL);
 
 const GRAPHQL_CONTRACT_ERROR_TRANSLATIONS = [
   {

@@ -10,3 +10,7 @@ test('email destinations retain vendor/order paths, queries and anchors after lo
 test('unsafe email return paths and authentication loops use the safe default',()=>{
  for(const from of ['https://evil.example/x','//evil.example/x','javascript:alert(1)','/auth/login','/auth/forgot-password',null])assert.equal(loginReturnPath(from,'/dashboard',origin),'/dashboard');
 });
+test('email deep links retain target and identity return query through login',()=>{
+ assert.equal(loginReturnPath({pathname:'/offers/tapas-deluxe-12',search:'',hash:''},'/dashboard',origin),'/offers/tapas-deluxe-12');
+ assert.equal(loginReturnPath({pathname:'/identity-verification',search:'?identity_verified=success',hash:''},'/dashboard',origin),'/identity-verification?identity_verified=success');
+});

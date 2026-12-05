@@ -717,12 +717,11 @@ export function mapVendorOrderNode(node) {
     `${node?.pendingModificationRequest?.status ?? ""}`.trim().toUpperCase() === "PENDING";
   const hasPendingVendorAdjustment = hasOpenVendorAdjustment(node, pendingAdjustment);
   const displayId = formatOrderReference(node?.invoiceNumber || node?.orderNumber, node?.id);
-  const status =
+  const orderStatus = resolveOrderStatus(node);
+  const status = orderStatus === "Canceled" ? orderStatus :
     hasPendingVendorAdjustment || hasPendingCustomerModification
       ? "Modified"
-      : isRejectedVendorAdjustment(latestVendorAdjustment)
-        ? "Canceled"
-      : resolveOrderStatus(node);
+      : orderStatus;
   const deliveryDate = node?.eventDate || node?.deliveryDate || node?.placedAt || node?.createdOn;
   const { dateLabel, timeLabel } = formatDateParts(deliveryDate);
   const carts = getOrderCartsArray(node?.orderCarts);
@@ -732,6 +731,9 @@ export function mapVendorOrderNode(node) {
 
   return {
     rawId: normalizeString(node?.id),
+    canVendorAccept: node?.canVendorAccept,
+    vendorAcceptIneligibilityReason: node?.vendorAcceptIneligibilityReason || "",
+    invoiceNumberStatus: node?.invoiceNumberStatus || "",
     customerPaymentStatus: customerPaymentStatus(node),
     paidAmount: node?.paidAmount ?? null,
     paymentReceivedAt: node?.paymentReceivedAt || "",
@@ -831,11 +833,6 @@ function isClosedVendorAdjustment(adjustment) {
   );
 }
 
-function isRejectedVendorAdjustment(adjustment) {
-  const normalizedStatus = `${adjustment?.status ?? ""}`.trim().toUpperCase();
-  return ["REJECTED", "DECLINED", "CANCELED", "CANCELLED"].includes(normalizedStatus);
-}
-
 function hasOpenVendorAdjustment(node, fallbackAdjustment = null) {
   const normalizedStatus = `${node?.pendingVendorAdjustment?.status ?? fallbackAdjustment?.status ?? ""}`
     .trim()
@@ -930,12 +927,11 @@ export function mapVendorOrderDetail(data, orderId) {
     `${node?.pendingModificationRequest?.status ?? ""}`.trim().toUpperCase() === "PENDING";
   const hasPendingVendorAdjustment = hasOpenVendorAdjustment(node, pendingAdjustment);
   const displayId = formatOrderReference(node?.invoiceNumber || node?.orderNumber, node?.id || orderId);
-  const status =
+  const orderStatus = resolveOrderStatus(node);
+  const status = orderStatus === "Canceled" ? orderStatus :
     hasPendingVendorAdjustment || hasPendingCustomerModification
       ? "Modified"
-      : isRejectedVendorAdjustment(latestVendorAdjustment)
-        ? "Canceled"
-      : resolveOrderStatus(node);
+      : orderStatus;
   const actions = status === "Canceled" ? [] : mapAvailableActionsToUi(node?.availableActions, status);
   const customer = buildCustomerFromApi(node);
   const orderItems = Array.isArray(node?.items) ? node.items : [];
@@ -970,6 +966,9 @@ export function mapVendorOrderDetail(data, orderId) {
 
   return {
     rawId: normalizeString(node?.id),
+    canVendorAccept: node?.canVendorAccept,
+    vendorAcceptIneligibilityReason: node?.vendorAcceptIneligibilityReason || "",
+    invoiceNumberStatus: node?.invoiceNumberStatus || "",
     customerPaymentStatus: customerPaymentStatus(node),
     paidAmount: node?.paidAmount ?? null,
     paymentReceivedAt: node?.paymentReceivedAt || "",

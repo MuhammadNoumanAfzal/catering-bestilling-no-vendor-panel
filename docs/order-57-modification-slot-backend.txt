@@ -1,0 +1,41 @@
+﻿ORDER #57: GUEST-ONLY MODIFICATION REJECTED AS SLOT FULL
+
+Observed: vendor approval of the customer request (10 to 13 guests) returns
+"The delivery time slot 11:15–12:00 is fully booked." The displayed change is
+only guest count. The frontend approval sends requestId, expectedInvoiceRevision,
+idempotencyKey and note; it does not select or book a delivery time during approval.
+The actual cause requires backend logs and capacity data. Do not approve, charge,
+refund, create a session or modify order #57 while diagnosing.
+
+Please investigate and fix server-side:
+- Compare the authoritative current and proposed snapshots, normalized event date,
+  delivery slot and address, against the order's actual existing slot allocation.
+- If the existing allocation is still valid and the slot is unchanged, retain it;
+  exclude the order's own allocation from order-count capacity checks. Do not blindly
+  bypass other capacity rules: if guest count consumes incremental capacity, check
+  only the increase against remaining capacity and return a specific safe reason.
+- If no valid allocation exists or the date/slot changes, validate real availability.
+  Lock allocation and capacity atomically, enforce revision and handle concurrent
+  approvals, cancellation and duplicate retries without releasing or double-booking.
+- Preserve the original terms until any required difference payment is confirmed;
+  a rejected approval must not mutate the order, slot or financial ledger.
+- Confirm same-slot guest-only increase/decrease, truly full incremental capacity,
+  changed slot full/available, missing allocation, concurrent requests, retries and
+  unchanged order/payment after failure using dedicated sandbox orders.
+
+READ-ONLY: run as owning customer or assigned vendor (actual IDs, no writes):
+query ModificationSlotAudit($id: ID!) {
+  clientOrder(id: $id) {
+    id status invoiceRevision eventDate eventTime personCount
+    pendingModificationRequest {
+      id status oldTotal newTotal priceDelta outstandingGap canApprove eligibilityReason
+      currentSnapshot { eventDate eventTime personCount }
+      proposedSnapshot { eventDate eventTime personCount }
+    }
+  }
+}
+Variables: {"id":"57"}
+Please provide sanitized response, exact failed mutation response/correlation ID,
+slot allocation/capacity and whether capacity counts orders, guests or another unit;
+include deployed fix commit and sandbox test evidence. If clientOrder snapshot fields
+are unavailable, provide the equivalent authorized vendor-order query/response.

@@ -1,0 +1,44 @@
+﻿MODIFICATION PREVIEW PRICE DOES NOT CHANGE WITH GUEST COUNT
+3 December 2026
+
+Observed in customer modification modal: 19 guests show estimated new total 500 NOK.
+Customer recalls original order was 10 guests at approximately 50 NOK/person,
+producing 500 NOK, and expects the total to change when guests increase. Confirm
+actual order/offer snapshots first: if 50 NOK/person applies to all 19 and there
+are no extra delivery, VAT, tips or other line changes, menu total is 950 NOK. Do
+not assume 50 NOK from recollection or infer VAT/delivery from a screenshot.
+
+Frontend displays orderModificationPreview.proposedTotal directly; it sends the
+new personCount to the preview, not client-calculated prices. It now checks that
+current total and invoice revision match its loaded order, but a server response
+which consistently returns the wrong total still needs a server-side fix. Do not
+change real orders, create sessions, charge, refund or approve for diagnosis.
+
+READ-ONLY QUERY (authenticated owning customer; use affected order ID)
+query PricePreviewAudit($id: ID!, $input: OrderModificationPreviewInput!) {
+  clientOrder(id:$id) {
+    id status currency invoiceRevision personCount grandTotal
+    pricing { subtotal taxAmount deliveryFee addOnsTotal tipAmount grandTotal }
+    items { id productName quantity personCount addOnType }
+  }
+  orderModificationPreview(orderId:$id,input:$input) {
+    orderId currency currentTotal proposedTotal delta invoiceRevision
+    expectedInvoiceRevision isEligible eligibilityReason paymentAdjustmentState
+  }
+}
+Variables: id = affected order ID, input = actual proposed personCount=19 plus
+current delivery/date/time fields from the UI. Run separately for unchanged 10,
+11 and 19 guests with the same current address, date/time and fresh revision.
+Use actual preview input types as deployed. Share sanitized responses, no customer
+address or credentials. Please provide authoritative persisted item pricing,
+pricingType, agreed offer price snapshot and quantity/guest allocation; identify
+which lines are per-person versus fixed, included/independent add-ons, delivery,
+tips, VAT and rounding. An order total divided by guests is not authoritative.
+
+Confirm that the preview, submit/approval, resulting invoice snapshot and provider
+checkout all use the same server pricing algorithm and immutable agreed offer price;
+if applicable a 50 NOK/person line is 500 for 10 and 950 for 19. Explain exact
+pricing breakdown, whether the server returns proposedTotal=500, and root cause.
+Test unchanged, increase/decrease, mixed fixed/per-person products, add-ons, VAT,
+delivery, discounts/tips, approved offer, stale revisions, and partial-payment gap
+on dedicated sandbox orders. Return deployed fix commit and sanitized test results.

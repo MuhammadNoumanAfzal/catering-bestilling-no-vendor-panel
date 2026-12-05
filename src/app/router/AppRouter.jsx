@@ -1,3 +1,4 @@
+import IdentityVerificationReturnPage from '../../features/auth/pages/IdentityVerificationReturnPage';
 import OffersPage from '../../features/offers/OffersPage';
 import AgreementProvider from '../../features/agreements/AgreementProvider';
 import VendorAgreementPage from '../../features/agreements/VendorAgreementPage';
@@ -40,6 +41,7 @@ export default function AppRouter() {
         <Route element={<AgreementProvider />}>
         <Route path="/" element={<AppLayout />}>
           <Route path="agreement" element={<VendorAgreementPage />} />
+          <Route path="identity-verification" element={<IdentityVerificationReturnPage />} />
           <Route path="agreement/sign" element={<Navigate to="/agreement" replace />} />
           <Route path="home" element={<Navigate to="/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />

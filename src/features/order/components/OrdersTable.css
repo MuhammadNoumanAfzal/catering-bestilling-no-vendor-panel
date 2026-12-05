@@ -61,3 +61,26 @@
 #root .vendor-orders-table td:last-child button { border-radius: 8px; }
 #root .vendor-orders-table td:first-child input { vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) { #root .vendor-orders-table .animate-pulse { animation: none; } }
+
+/* Fit the order table within the dashboard at desktop and tablet widths. */
+@media (min-width: 768px) {
+  .vendor-orders-table-wrap { overflow-x: visible; }
+  #root .vendor-orders-table { min-width: 0; table-layout: fixed; }
+  #root .vendor-orders-table th, #root .vendor-orders-table td { padding-left: 8px; padding-right: 8px; }
+  #root .vendor-orders-table :is(th,td):first-child { width: 34px; }
+  #root .vendor-orders-table td:nth-child(2),
+  #root .vendor-orders-table td:nth-child(3),
+  #root .vendor-orders-table td:nth-child(4),
+  #root .vendor-orders-table td:nth-child(6),
+  #root .vendor-orders-table td:last-child { min-width: 0; }
+  #root .vendor-orders-table :is(th,td):nth-child(2) { width: 11%; }
+  #root .vendor-orders-table :is(th,td):nth-child(3) { width: 13%; }
+  #root .vendor-orders-table :is(th,td):nth-child(4) { width: 14%; }
+  #root .vendor-orders-table :is(th,td):nth-child(5) { width: 8%; }
+  #root .vendor-orders-table :is(th,td):nth-child(6) { width: 15%; }
+  #root .vendor-orders-table :is(th,td):nth-child(7) { width: 19%; }
+  #root .vendor-orders-table td:nth-child(6),
+  #root .vendor-orders-table td:nth-child(7) span { white-space: normal; overflow-wrap: anywhere; }
+  #root .vendor-orders-table td:last-child > div { flex-wrap: wrap; }
+  #root .vendor-orders-table td:last-child button { max-width: 100%; }
+}

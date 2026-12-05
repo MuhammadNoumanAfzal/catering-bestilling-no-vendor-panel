@@ -1,0 +1,148 @@
+﻿DINTERO + ORDER MODIFICATION: REMAINING BACKEND QUESTIONS BEFORE SANDBOX TEST
+2 December 2026
+
+Please provide the following confirmations and sanitized evidence. The reported
+backend commit is 16148e8; public schema exposes the relevant fields, but schema
+validation and unit tests do not prove real provider, worker or inbox behavior.
+No real payment/refund or email should be initiated by the diagnostic queries below.
+
+1. RELEASE AND SANDBOX
+- Confirm the deployed commit, active Celery worker/beat and dedicated Dintero
+  TEST account/environment. Provide sandbox customer/vendor/admin test accounts
+  via a secure channel and test order IDs (no passwords, tokens or card numbers in
+  this document). Is the endpoint used by localhost connected to production DB?
+  Use isolated sandbox orders, never real order #52 for financial mutations.
+- Provide Dintero transaction/session IDs in sanitized form, timestamps, provider
+  statuses and actual email delivery or bounce evidence for the tests below.
+
+2. CARD AND HOLD
+- Show real sandbox evidence of card tokenization, explicit keep-card consent,
+  scheduled merchant-initiated authorization and cleanup after paid/cancelled;
+  deleting an order-scoped reference must not be presented as provider token
+  deletion until verified. Confirm merchant approval, SCA/mandate and token expiry.
+- Verify the actual provider authorization expiry covers delivery +24h; document
+  reauthorization behavior where the hold expires first. Confirm <=72h => 5 days,
+  >72h => 7 days and Norway DST arithmetic with tests.
+
+3. VIPPS, INVOICE, COMMUNICATIONS
+- Demonstrate future Vipps email at hold time, late Vipps at checkout, failed card
+  hold -> payment link + reminder, and valid late-order grace. Show actual inbox
+  delivery for both participants, not only outbox SENT or SMTP acceptance.
+- Confirm which invoice providers are enabled for this merchant, approval/expiry,
+  supported horizon and decline -> card/Vipps fallback. The previously reported
+  90-day cutoff is an implementation rule; provide Dintero/Two/Billie approval
+  evidence rather than assuming provider approval lasts that long.
+
+4. CANCELLATION, CAPTURE AND REFUND
+- Prove nonpayment automation never cancels held/captured orders, including UNKNOWN
+  provider status, late orders inside72h, checkout in progress and webhook races.
+- Verify complaint immediately pauses capture/payout atomically; show admin decision
+  and actual provider settlement separately. Verify exactly72h and24h cancellation
+  boundaries, partial capture/release and refund to original payment method.
+- Confirm default 88/12, commission base (VAT, delivery, tips and fees), snapshots,
+  and whether changing the global setting affects existing orders.
+
+5. MODIFICATION + PAYMENT CONSISTENCY
+- For a dedicated reserved sandbox order 400/person x10: propose 15 guests =6000;
+  vendor approves; old order remains until extra2000 authorization confirmed; then
+  state/guests/totals/ledger update together. Verify reject, decrease/refund pending,
+  withdrawal, expiry, cutoff, date move, multi-request and backend revisions.
+- For legacy gap scenario: current order6000 but provider holds4000; proposed6400
+  requires outstandingGap2400, not latest delta400. Confirm approved change/session
+  use server ledger and reconciled provider balance. Audit real order #52 READ-ONLY.
+- Confirm late successful webhook after withdraw/expiry/cancellation enters durable
+  admin refund review without applying stale terms; auth then capture not counted
+  twice; duplicate webhooks and retries do not duplicate charges or emails.
+- Verify canWithdraw and withdrawalIneligibilityReason for both roles, and customer/
+  vendor get the same final state. Return exact errors for stale revision/cutoff.
+
+6. FRONTEND CONTRACT / LIVE DEPLOYMENT
+- Confirm actual deployed SDL and response samples for the queries below with
+  customer/vendor/admin authentication. Provide status enum values, structured error
+  codes and provider action URLs, sanitized. Confirm checkoutPaymentOptions accepts
+  the same preview input as checkout and that chosen method + keepCard consent are
+  honored in the actual Dintero session, not just persisted in the order.
+- Confirm order modification payment links and return URLs work with numeric and
+  typed Relay IDs; provider amount equals authoritative outstandingGap.
+- Current frontend capability detection needs schema introspection. If production
+  introspection is disabled, provide a versioned authenticated capabilities API.
+- Frontend payment-policy documents were drafted before deployment; public schema
+  now exposes these fields, but provider execution is still unverified.
+
+READ-ONLY QUERY A: ORDER + PAYMENT + MODIFICATION (owning CUSTOMER)
+query OrderPaymentAudit($id: ID!) {
+  clientOrder(id:$id) {
+    id status currency invoiceRevision personCount eventDate eventTime grandTotal
+    customerPaymentStatus authorizedAmount capturedAmount refundedAmount
+    outstandingAmount canModify modificationCutoff modificationIneligibilityReason
+    paymentLifecycle {
+      revision method state authorizationScheduledAt authorizationExpiresAt
+      paymentDueAt reminderScheduledAt cancellationDeadline captureScheduledAt
+      complaintDeadline capturePaused invoiceProvider invoiceApprovalState
+      invoiceApprovalExpiresAt invoiceApprovalValidityMessage actionRequired
+      canReportComplaint canDeleteSavedCard card { brand last4 retainedByCustomer }
+      commissionPercent vendorAmount platformAmount refundState
+    }
+    pendingModificationRequest {
+      id status requestedBy canApprove canReject canWithdraw
+      eligibilityReason withdrawalIneligibilityReason oldTotal newTotal priceDelta
+      outstandingGap paymentAdjustmentState requiresCustomerReauthorization
+      paymentExpiresAt appliedAt appliedInvoiceRevision
+    }
+    latestModificationRequest {
+      id status requestedBy canWithdraw withdrawalIneligibilityReason oldTotal
+      newTotal priceDelta outstandingGap paymentAdjustmentState paymentExpiresAt
+      appliedAt appliedInvoiceRevision
+    }
+  }
+}
+Variables: {"id":"<actual sandbox client order ID>"}.
+For real order #52 use {"id":"52"} read-only; no write, charge, refund or email.
+
+READ-ONLY QUERY B: VENDOR VIEW
+Run Query A as assigned vendor but REMOVE `card { brand last4 retainedByCustomer }`.
+Vendor must not receive card metadata, and wrong vendor/customer must be denied.
+Compare request ID, terms, permissions, payment ledger, cutoff and statuses.
+
+READ-ONLY QUERY C: PAYMENT OPTIONS (owning CUSTOMER)
+query CheckoutOptionsAudit($input: CheckoutPreviewInput!) {
+  checkoutPaymentOptions(input:$input) {
+    policyVersion supportedMethods canKeepCard unavailableReason
+    authorizationScheduledAt authorizationRequiredNow invoiceApprovalValidityMessage
+  }
+}
+Variables: supply real authenticated sandbox checkout preview input, including vendor,
+items, date/time, guest count and delivery context. Run private/corporate and dates
+before/after hold threshold; don't substitute invented totals or real customer data.
+
+READ-ONLY QUERY D: MODIFICATION PREVIEW (owning CUSTOMER)
+query ModificationPreviewAudit($orderId:ID!,$input:OrderModificationPreviewInput!) {
+  orderModificationPreview(orderId:$orderId,input:$input) {
+    orderId currentTotal proposedTotal delta invoiceRevision expectedInvoiceRevision
+    isEligible eligibilityReason modificationCutoff cutoffDeadlinePassed
+    paymentAdjustmentState requiresCustomerReauthorization
+  }
+}
+Variables: real sandbox orderId and complete proposed date/time, guests and delivery
+address/postcode. Test 10=>15 at400/person, unchanged, decrease and date change.
+
+READ-ONLY QUERY E: ADMIN COMPLAINT (authorized ADMIN)
+query AdminComplaintAudit($orderId:ID!) {
+  adminOrderPaymentComplaint(orderId:$orderId) {
+    id revision status message capturePaused
+    allowedDecisions {id label description amount currency}
+  }
+}
+Variables: {"orderId":"<actual sandbox admin or client order ID>"}.
+Decision controls must use returned revision and server action ID; no client amount.
+
+WRITE OPERATIONS / TESTING
+Exact submit, approve, reject, withdraw and difference-session documents already
+exist in docs/order-modification-integration-backend.txt. Complaint, saved-card
+removal and admin-decision documents exist in docs/dintero-payment-policy-backend.txt.
+Execute these only on dedicated sandbox accounts/orders with fresh revisions and
+UUIDs; do not run on #52. Test failure/retry, duplicate UUID, two sessions and late
+webhook. No production writes, forced email flush or reset --hard for diagnosis.
+
+Return: deployed commit, environment, sanitized query responses and provider logs,
+actual mailbox delivery evidence, identified gaps and any required frontend changes.

@@ -1,0 +1,21 @@
+STEPS 7 AND 8 — PAYMENT LIFECYCLE IDENTITY AND SANDBOX VERIFICATION
+
+The vendor order detail uses vendorOrder.id, while the documented lifecycle
+query accepts clientOrder.id. Please provide the deployed SDL and an authorized
+vendor-order query returning the exact linked client order ID and lifecycle (or
+expose the lifecycle directly on vendorOrder). Do not assume IDs are equal; state
+the mapping and behavior if multiple customer orders are linked. Confirm vendor
+permissions, card metadata privacy and authoritative settlement fields.
+
+Please confirm whether adminOrderPaymentComplaint(orderId:) and
+adminResolvePaymentComplaint(orderId:) accept adminOrder.id or clientOrder.id,
+and provide the exact authoritative mapping and a sanitized example. Confirm
+the deployed mutation arguments orderId, decisionId, expectedRevision,
+idempotencyKey and optional note as documented for commit dd5888b.
+
+Using dedicated TEST orders only, verify checkout options and Norwegian postcode
+0001, immediate/scheduled authorization, card deletion/provider confirmation,
+complaint pause and admin resolution, and vendor/admin settlement displays.
+Return sanitized provider and webhook outcomes and deployed commit. Do not
+modify orders 52, 57 or 58, disclose payment URLs/tokens, or imply that a
+browser return alone confirms payment.

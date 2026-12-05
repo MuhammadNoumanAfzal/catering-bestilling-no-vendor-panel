@@ -1,0 +1,27 @@
+﻿DINTERO COMMIT 282f5ff — FRONTEND INTEGRATION FOLLOW-UP
+
+Customer checkout now detects the structured checkout-session error fields using
+read-only schema introspection and includes them when advertised. Otherwise it uses
+the original mutation; it never retries the payment mutation automatically. The
+support reference and error code are shown only after validation. This does not
+establish deployment or provider success. With introspection disabled the legacy
+operation remains in use until the backend advertises this capability explicitly.
+
+BACKEND CONTRACT REQUIRED FOR VENDOR ACCEPTANCE
+The provided fields belong to ClientOrderType, but the vendor list/detail operates
+on vendorOrder records. Provide the exact deployed SDL and authorized query mapping
+vendorOrder.id to its linked ClientOrder (including whether it is a connection, can
+have multiple nodes, and which node controls acceptance). Do not assume the numeric
+IDs are equal. Prefer exposing vendorVisibility, canVendorAccept,
+vendorAcceptIneligibilityReason and invoiceNumberStatus directly on the vendor-order
+list/detail and enforcing canVendorAccept atomically in every acceptance mutation.
+Provide capability/version detection that works with introspection disabled and
+sanitized responses for unsecured, authorized, scheduled, approved invoice and
+canceled orders; demonstrate direct mutation rejection for unsecured payment.
+
+Provide exact mutation return types for checkout and difference-session errors,
+including capability flag for structured errors, and show safe localized messages.
+Confirm deployed commit, Dintero TEST settings and provider sandbox evidence for
+successful checkout, idempotent concurrent retries, callback/webhook handling and
+invoice/card/Vipps product selection. A pushed commit is not deployment evidence.
+Read order #57 only; use a separate sandbox order for provider mutations.

@@ -1,0 +1,67 @@
+﻿ORDER #57: DINTERO SESSION REJECTED AND UNPAID VENDOR VISIBILITY
+2 December 2026
+
+Observed: customer /payment/57 shows SESSION_REJECTED after attempting to create
+Dintero session. Order INV-57 is already visible as New to vendor; customer chose
+VIPPS, NOK 2,000. A reference/invoice number alone is not proof of reservation or
+payment. Frontend received success=false from createDinteroCheckoutSession; its
+SESSION_REJECTED is a frontend diagnostic, not a backend/provider error code.
+Do not create another order or run payment/refund while investigating #57.
+
+Please trace order #57 using server logs/provider TEST portal, READ-ONLY:
+1. customerPaymentStatus, paymentLifecycle state/method, paid/authorized/captured/
+   refunded amounts, order ID and invoiceNumber; compare actual provider status.
+2. Exact sanitized createDinteroCheckoutSession rejection: response success/message,
+   structured code, correlation ID, backend exception and provider HTTP status /
+   response reason. Inspect server log for actual failed call; do not create a new
+   session just for diagnosis. Never provide credentials, card data or token values.
+3. Confirm valid B2C profile/method availability, policyVersion, chosen VIPPS,
+   session return URL http://localhost:5174/orders/57?payment=dintero, merchant TEST
+   settings and provider restrictions. Is localhost return URL allowed? Return the
+   real cause rather than guessing. If return URL must be registered, document safe
+   development origin setup. No unauthenticated provider credentials in browser.
+4. Confirm whether an order / invoice reference should be created and visible to
+   vendor before payment authorization, tokenization or approved invoice. For future
+   scheduled card/Vipps and approved company invoice define explicit server-side
+   vendor visibility/acceptance eligibility; do NOT universally equate unpaid with
+   invalid, as legitimate scheduled payments exist. Provide fields and permissions
+   (e.g. vendorVisibility/canAccept/reason) and enforce in backend queries/actions.
+   If invoice number is a draft/reference, provide the label/status; do not issue a
+   paid invoice, notify vendor of cleared payment or accept money without provider
+   confirmation. Clarify whether vendor may accept before payment is secured.
+5. Expose structured session failure code + localized safe message (and safe support
+   reference), retain idempotent existing session after timeout, and prevent duplicate
+   sessions/payments. Do not mark an order paid/authorized on session creation alone.
+6. Actual provider evidence in dedicated sandbox: successful Vipps session, webhook
+   updates order/ledger and both panels, failure case remains unpaid; test scheduled
+   future versus immediate orders, rejection and authorized/captured states.
+
+READ-ONLY CUSTOMER ORDER QUERY (authenticated owning customer)
+query PaymentFailureAudit($id:ID!) {
+  clientOrder(id:$id) {
+    id orderNumber invoiceNumber status customerPaymentStatus paymentMethod
+    dinteroSessionId dinteroTransactionId grandTotal currency
+    authorizedAmount capturedAmount refundedAmount outstandingAmount
+    paymentLifecycle { revision method state authorizationScheduledAt
+      authorizationExpiresAt paymentDueAt cancellationDeadline actionRequired
+      invoiceApprovalState capturePaused }
+  }
+}
+Variables: {"id":"57"}. Redact full session/transaction IDs in shared response.
+
+READ-ONLY VENDOR ORDER QUERY (assigned vendor): use existing vendorOrders list and
+select id, orderNumber, invoiceNumber, status, customerPaymentStatus, paidAmount,
+paymentMethod. Return visibility/acceptance policy and provider-ledger values.
+
+SANDBOX ONLY after log analysis, with dedicated test order (NOT #57):
+mutation CreateDinteroPaymentSession($input:CreateDinteroCheckoutSessionInput!) {
+  createDinteroCheckoutSession(input:$input) { success message orderId sessionId paymentUrl }
+}
+Variables: {"input":{"orderId":"<sandbox order ID>",
+"returnUrl":"<approved sandbox application origin>/orders/<ID>?payment=dintero"}}
+Send sanitized response and provider HTTP log. Do not post session/payment URLs or
+credentials publicly. Frontend confirms backend response order/session/link identity
+and checks current server status before checkout. It never auto-retries payment.
+
+Reply with deployed commit, actual root cause, order #57 read-only payment status,
+correct visibility/acceptance contract, structured error and sandbox evidence.

@@ -1,0 +1,32 @@
+﻿DINTERO CHECKOUT STILL RETURNS 403 — BACKEND / PROVIDER TRACE
+3 December 2026
+
+Observed: browser navigating to checkout.dintero.com/v1/view/... returns 403.
+It is not established from the screenshot whether this URL came from the backend,
+the Dintero SDK or a stale frontend build. Do not share the screenshot URL, full
+session ID, payment URL, signatures or credentials; treat them as sensitive.
+
+Please provide sanitized evidence for the newly affected sandbox order (identify
+order through a secure channel):
+1. Running backend commit, Dintero TEST profile, order/payment state, session
+   creation time, expiry, status, transaction/authorization existence; actual
+   provider HTTP error category and request/correlation ID, no secret values.
+2. Compare provider session_data.url and mutation paymentUrl byte-for-byte on the
+   server (return only matching true/false, hostname, path shape, query-present
+   true/false, expiry). Identify whether an intermediary rewrites, strips or
+   reconstructs URL, including reused active_checkout_session records.
+3. Verify exact provider-returned URL on a dedicated new TEST order and determine
+   if 403 is provider/WAF rejection, expired/locked session, invalid profile,
+   origin/network restriction or URL transformation. Provide provider support
+   response and actual successful hosted AND embedded checkout evidence.
+4. Confirm supported SDK integration for signed URLs versus sid, and whether sid
+   alone can render this profile; show a sanitized SDK configuration. Confirm
+   versioned capability flag for activeCheckoutSessionUrl/ExpiresAt when schema
+   introspection is disabled.
+5. Reconcile provider state before retry or session replacement. Never create
+   another payable session or mark paid based solely on browser return. Test new,
+   reuse, expiry, lost response, webhook race and concurrent clicks in sandbox.
+
+Diagnostics on real orders must be read-only. Use a separate sandbox order for
+session creation; do not charge, refund or reactivate #58. Provide safe error
+code, support reference and sanitized timestamps. Redact access logs/provider URLs.

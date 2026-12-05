@@ -1,7 +1,11 @@
+import PaymentLifecyclePanel from '../components/PaymentLifecyclePanel.jsx';
+import ModificationSettlementNotice from '../components/ModificationSettlementNotice.jsx';
+import ModificationPriceReview from '../components/order-details/ModificationPriceReview';
+import { latestModification, isPendingModification, modificationDecisionAllowed, modificationStatusLabel } from '../utils/modificationReview.js';
 import OrderOfferBadge from '../../offers/OrderOfferBadge';
 import { formatMoney } from "../../../utils/formatMoney.js";
 import i18n from "../../../i18n";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft, Printer } from "lucide-react";
@@ -201,9 +205,16 @@ export default function OrderDetailPage() {
   const { t } = useTranslation();
   const { orderId } = useParams();
   const decodedOrderId = useMemo(() => decodeURIComponent(orderId || ""), [orderId]);
+  const actionLock=useRef(false);
+  const decisionAttempts=useRef(new Map());
+  function decisionKey(action,requestId,revision,content){const fingerprint=JSON.stringify({action,requestId,revision,content});if(!decisionAttempts.current.has(fingerprint))decisionAttempts.current.set(fingerprint,crypto.randomUUID());return decisionAttempts.current.get(fingerprint);}
+  const refreshSequence=useRef(0);
+  const activeOrderId=useRef(decodedOrderId);
+  useEffect(()=>{activeOrderId.current=decodedOrderId;refreshSequence.current++;},[decodedOrderId]);
   const [orderDetail, setOrderDetail] = useState(null);
   const [modificationRequests, setModificationRequests] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [savedDecisionId,setSavedDecisionId]=useState(null);
   const [isResolvingRequest, setIsResolvingRequest] = useState(false);
   const [resolvedOrderId, setResolvedOrderId] = useState("");
 
@@ -227,6 +238,8 @@ export default function OrderDetailPage() {
 
   async function refreshOrderDetail(options = {}) {
     const { silent = false } = options;
+    const sequence=++refreshSequence.current;
+    const requestedOrderId=decodedOrderId;
 
     if (!silent) {
       setIsLoading(true);
@@ -234,6 +247,7 @@ export default function OrderDetailPage() {
 
     try {
       const resolvedData = await loadResolvedOrderData();
+      if(sequence!==refreshSequence.current || requestedOrderId!==activeOrderId.current)return;
       setResolvedOrderId(resolvedData.canonicalOrderId);
       setOrderDetail(resolvedData.detail);
       setModificationRequests(resolvedData.modificationRequests);
@@ -289,7 +303,7 @@ export default function OrderDetailPage() {
     }
 
     const interval = window.setInterval(() => {
-      if (document.visibilityState !== "visible" || isResolvingRequest) {
+      if (document.visibilityState !== "visible" || isResolvingRequest || actionLock.current) {
         return;
       }
 
@@ -356,15 +370,21 @@ export default function OrderDetailPage() {
   }
 
   const isAcceptedView = orderDetail.status !== "New";
-  const canOpenAdjustment = canAdjustOrder(orderDetail.status);
+  const hasActiveModification = modificationRequests.some(request => ['PENDING','PENDING_VENDOR_APPROVAL','PENDING_CUSTOMER_APPROVAL','AWAITING_PAYMENT'].includes(request.status));
+  const canOpenAdjustment = canAdjustOrder(orderDetail.status) && !hasActiveModification;
   const lifecycleActions = isAcceptedView ? [] : orderDetail.actions;
   const confirmedLifecycleActions = isAcceptedView
     ? orderDetail.actions.filter((action) => action.label !== "View Details")
     : [];
   const pendingCustomerRequest =
     modificationRequests.find(
-      (request) => ["PENDING", "PENDING_VENDOR_APPROVAL"].includes(`${request?.status ?? ""}`.trim().toUpperCase()),
+      (request) => isPendingModification(request),
     ) || null;
+  const recentCustomerRequest=latestModification(modificationRequests);
+  const completedCustomerRequest=recentCustomerRequest?.status==='APPROVED' && recentCustomerRequest?.paymentAdjustmentState==='SETTLED' && Boolean(recentCustomerRequest?.appliedAt);
+  const invoiceRevision=orderDetail.raw?.invoiceRevision;
+  const canApproveRequest=modificationDecisionAllowed(pendingCustomerRequest,invoiceRevision,'approve');
+  const canRejectRequest=modificationDecisionAllowed(pendingCustomerRequest,invoiceRevision,'reject');
   const requestComparisons = buildRequestFieldComparisons(pendingCustomerRequest);
   const latestAdjustment = Array.isArray(orderDetail.adjustments) ? orderDetail.adjustments[0] : null;
   const adjustmentNote = splitVendorAdjustmentNote(latestAdjustment?.vendorNote);
@@ -382,7 +402,7 @@ export default function OrderDetailPage() {
   );
 
   async function handleOpenAdjustmentPage() {
-    if (pendingCustomerRequest) {
+    if (hasActiveModification) {
       await showVendorErrorAlert(
         t("orders.detail.customerRequestPendingBlock", { defaultValue: "A customer modification request is already pending for this order. Please approve or reject it before requesting vendor-side changes." }),
         t("orders.detail.adjustmentUnavailable", { defaultValue: "Adjustment unavailable" }),
@@ -402,28 +422,36 @@ export default function OrderDetailPage() {
   }
 
   async function handleApproveModificationRequest() {
-    if (!pendingCustomerRequest?.id) {
+    if (!pendingCustomerRequest?.id || actionLock.current || savedDecisionId===pendingCustomerRequest.id) {
       return;
     }
 
+    if(!canApproveRequest)return;
+    actionLock.current=true;
     const confirmation = await confirmOrderStatusAction(
       t("orders.detail.approveModificationRequest", { defaultValue: "Approve modification request" }),
       orderDetail.displayId || orderDetail.id,
     );
     if (!confirmation.isConfirmed) {
+      actionLock.current=false;
       return;
     }
 
+    refreshSequence.current++;
     setIsResolvingRequest(true);
 
     try {
       const payload = await approveOrderModificationRequest({
         requestId: pendingCustomerRequest.id,
+        expectedInvoiceRevision:invoiceRevision,
+        idempotencyKey:decisionKey('approve',pendingCustomerRequest.id,invoiceRevision,''),
         note: t("orders.detail.vendorApprovedNote", { defaultValue: "Vendor approved the customer modification request." }),
       });
-      await refreshOrderDetail();
+      setSavedDecisionId(pendingCustomerRequest.id);
+      let refreshed=true;
+      await refreshOrderDetail().catch(()=>{refreshed=false;});
       await showVendorSuccessToast(
-        payload.message || t("orders.detail.customerRequestApproved", { defaultValue: "Customer modification request approved." }),
+        !refreshed?t("orders.detail.savedRefreshNeeded",{defaultValue:"Decision saved. Refresh the order to load the latest details."}):payload.message || t("orders.detail.customerRequestApproved", { defaultValue: "Customer modification request approved." }),
       );
     } catch (error) {
       await showVendorErrorAlert(
@@ -432,15 +460,17 @@ export default function OrderDetailPage() {
           : t("orders.detail.unableApproveModification", { defaultValue: "Unable to approve the modification request." }),
       );
     } finally {
+      actionLock.current=false;
       setIsResolvingRequest(false);
     }
   }
 
   async function handleRejectModificationRequest() {
-    if (!pendingCustomerRequest?.id) {
+    if (!canRejectRequest || !pendingCustomerRequest?.id || actionLock.current || savedDecisionId===pendingCustomerRequest.id) {
       return;
     }
 
+    actionLock.current=true;
     const response = await Swal.fire({
       title: t("orders.detail.rejectModificationTitle", { defaultValue: "Reject modification request?" }),
       text: t("orders.detail.rejectModificationText", { defaultValue: "Tell the customer why you cannot accept these changes." }),
@@ -466,19 +496,25 @@ export default function OrderDetailPage() {
     });
 
     if (!response.isConfirmed) {
+      actionLock.current=false;
       return;
     }
 
+    refreshSequence.current++;
     setIsResolvingRequest(true);
 
     try {
       const payload = await rejectOrderModificationRequest({
         requestId: pendingCustomerRequest.id,
+        expectedInvoiceRevision:invoiceRevision,
+        idempotencyKey:decisionKey('reject',pendingCustomerRequest.id,invoiceRevision,String(response.value??'').trim()),
         reason: `${response.value ?? ""}`.trim(),
       });
-      await refreshOrderDetail();
+      setSavedDecisionId(pendingCustomerRequest.id);
+      let refreshed=true;
+      await refreshOrderDetail().catch(()=>{refreshed=false;});
       await showVendorSuccessToast(
-        payload.message || t("orders.detail.customerRequestRejected", { defaultValue: "Customer modification request rejected." }),
+        !refreshed?t("orders.detail.savedRefreshNeeded",{defaultValue:"Decision saved. Refresh the order to load the latest details."}):payload.message || t("orders.detail.customerRequestRejected", { defaultValue: "Customer modification request rejected." }),
       );
     } catch (error) {
       await showVendorErrorAlert(
@@ -487,6 +523,7 @@ export default function OrderDetailPage() {
           : t("orders.detail.unableRejectModification", { defaultValue: "Unable to reject the modification request." }),
       );
     } finally {
+      actionLock.current=false;
       setIsResolvingRequest(false);
     }
   }
@@ -690,7 +727,7 @@ export default function OrderDetailPage() {
           </div>
 
           {requestComparisons.length > 0 ? (
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {requestComparisons.map((field) => (
                 <div
                   key={field.id}
@@ -699,18 +736,16 @@ export default function OrderDetailPage() {
                   <p className="m-0 text-[12px] font-extrabold uppercase tracking-[0.08em] text-[#8a7a6d]">
                     {field.label}
                   </p>
-                  <p className="mt-2 text-[12px] font-semibold text-[#8a7a6d]">
-                    {t("orders.detail.current", { defaultValue: "Current" })}
-                  </p>
-                  <p className="mt-1 text-[14px] font-semibold text-[#2b231e]">
-                    {formatRequestValue(field.current, t)}
-                  </p>
-                  <p className="mt-3 text-[12px] font-semibold text-[#cf6e38]">
-                    {t("orders.detail.requested", { defaultValue: "Requested" })}
-                  </p>
-                  <p className="mt-1 text-[14px] font-semibold text-[#2b231e]">
-                    {formatRequestValue(field.requested, t)}
-                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[12px] text-[#8a7a6d]">{t("orders.detail.current", { defaultValue: "Current" })}</p>
+                      <p className="mt-1 break-words text-[14px] font-semibold text-[#2b231e]">{formatRequestValue(field.current, t)}</p>
+                    </div>
+                    <div className="min-w-0 border-l border-[#efe6de] pl-3">
+                      <p className="text-[12px] text-[#cf6e38]">{t("orders.detail.requested", { defaultValue: "Requested" })}</p>
+                      <p className="mt-1 break-words text-[14px] font-semibold text-[#2b231e]">{formatRequestValue(field.requested, t)}</p>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -731,10 +766,12 @@ export default function OrderDetailPage() {
             </div>
           ) : null}
 
+          <ModificationPriceReview request={pendingCustomerRequest}/>
+          {savedDecisionId===pendingCustomerRequest.id && <p role="status" className="mt-3 text-[14px]!">{t("orders.detail.savedRefreshNeeded",{defaultValue:"Decision saved. Refresh the order to load the latest details."})}</p>}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <button
               type="button"
-              disabled={isResolvingRequest}
+              disabled={isResolvingRequest||!canApproveRequest||savedDecisionId===pendingCustomerRequest.id}
               onClick={handleApproveModificationRequest}
               className={`rounded-[10px] px-4 py-2.5 text-[13px] font-extrabold text-white transition ${
                 isResolvingRequest
@@ -746,7 +783,7 @@ export default function OrderDetailPage() {
             </button>
             <button
               type="button"
-              disabled={isResolvingRequest}
+              disabled={isResolvingRequest||!canRejectRequest||savedDecisionId===pendingCustomerRequest.id}
               onClick={handleRejectModificationRequest}
               className={`rounded-[10px] border px-4 py-2.5 text-[13px] font-extrabold transition ${
                 isResolvingRequest
@@ -760,6 +797,8 @@ export default function OrderDetailPage() {
         </div>
       ) : null}
 
+      {!pendingCustomerRequest && recentCustomerRequest && !completedCustomerRequest && <section className="rounded-xl border border-[#e7ded5] bg-white p-4"><h2 className="text-[18px]! font-semibold">{t('orders.detail.latestCustomerRequest',{defaultValue:'Latest customer change request'})}</h2><p role="status" className="mt-2 inline-flex rounded-md bg-slate-700 px-3 py-1 text-[14px]! font-semibold text-white">{modificationStatusLabel(recentCustomerRequest.status,(en,no)=>/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language)?no:en)}</p><ModificationPriceReview request={recentCustomerRequest}/>{recentCustomerRequest.rejectionReason && <p className="mt-3 whitespace-pre-line text-[14px]!">{recentCustomerRequest.rejectionReason}</p>}</section>}
+      {completedCustomerRequest && Number(recentCustomerRequest.outstandingGap)>0 && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language)?'Endringen er gjennomført, men betalingsopplysningene må kontrolleres. Kontakt kundestøtte.':'The change was applied, but the payment details need to be checked. Contact support.'}</p>}
       <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(260px,0.95fr)] gap-3 max-[1180px]:grid-cols-1">
         <div className="flex flex-col gap-3">
           <CustomerInfoPanel customer={orderDetail.customer} orderId={orderDetail.rawId} />
@@ -788,6 +827,7 @@ export default function OrderDetailPage() {
             />
           ) : (
             <LifecyclePanel
+              orderId={orderDetail.rawId || decodedOrderId}
               actions={lifecycleActions}
               onActionClick={handleLifecycleActionClick}
               onOrderAdjustmentClick={
@@ -798,6 +838,8 @@ export default function OrderDetailPage() {
             />
           )}
           <FinancialSummaryPanel summary={orderDetail.financialSummary} order={orderDetail} />
+          <ModificationSettlementNotice orderId={orderDetail.raw?.id || orderId}/>
+          {orderDetail.raw?.clientOrder?.id && <PaymentLifecyclePanel readOnly orderId={orderDetail.raw.clientOrder.id}/>}
         </aside>
       </div>
     </section>

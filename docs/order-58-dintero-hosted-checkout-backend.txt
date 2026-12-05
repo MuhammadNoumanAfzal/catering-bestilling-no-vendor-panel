@@ -1,0 +1,29 @@
+﻿ORDER #58 — DINTERO EMBED FAILURE AND HOSTED URL DNS / 403
+
+Observed: embedded Dintero checkout failed. A frontend-generated fallback at
+checkout.dintero.com returned HTTP 403. A subsequent frontend-generated fallback
+at checkout.api.dintero.com produced DNS_PROBE_FINISHED_NXDOMAIN in the browser.
+The latter hostname was constructed by frontend, not confirmed to be returned by
+backend. A local DNS check on this machine also did not resolve it. No payment
+success can be inferred. The frontend now stops constructing fallback links and
+uses only the validated paymentUrl returned by a newly created/reused session.
+For a restored session ID without a verified URL it offers retry, not a guessed URL.
+
+Please investigate order #58 read-only: return order/payment status, authorization,
+capture, session existence, session lifecycle and expiry, TEST environment, merchant
+profile, provider correlation/reference and sanitized provider response. Check the
+exact paymentUrl returned by createDinteroCheckoutSession against Dintero's current
+merchant-specific supported hosted checkout URL and the SDK embed configuration.
+Check allowed origin, session validity, provider permissions and DNS from affected
+client/network; determine the actual cause of the 403 and embedded failure. A DNS
+failure does not establish that the provider rejected a payment or session.
+
+Do not send full payment URLs, session IDs, tokens, customer data or credentials in
+shared logs. Do not create new sessions, charge, refund, or modify #58 for diagnosis.
+For sandbox testing use a separate test order; show a successful hosted and embedded
+session, selected method, webhook-confirmed state, duplicate-click behavior and
+sanitized timestamps/correlation IDs. Confirm backend rejects unsafe payment URLs
+and returns the real session URL and expiry for restoration, plus a safe recovery
+path if a session is expired or status is unknown. Confirm deployed commit and
+merchant TEST configuration. If a new URL must be exposed for an existing session,
+provide exact authorized read-only contract and ownership/expiry guarantees.

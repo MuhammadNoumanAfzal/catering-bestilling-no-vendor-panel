@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { executeProtectedGraphqlRequest } from '../../../../app/api/protectedGraphqlClient';
 import { 
   Check, 
   X, 
@@ -10,11 +12,25 @@ import DetailPanel from "./DetailPanel";
 
 
 export default function LifecyclePanel({ 
-  actions, 
+  actions,
+  orderId,
   onActionClick, 
   onOrderAdjustmentClick 
 }) {
   const { t } = useTranslation();
+  const [eligibility,setEligibility]=useState(null);
+  useEffect(()=>{
+    let active=true;
+    async function load(){
+      try {
+        const capability=await executeProtectedGraphqlRequest('query VendorPaymentGateCapability { paymentCapabilities { apiVersion supportsVendorOrderPaymentGate } }');
+        if(capability?.paymentCapabilities?.supportsVendorOrderPaymentGate!==true)return;
+        const result=await executeProtectedGraphqlRequest('query VendorOrderPaymentGate($id: ID!) { vendorOrder(id:$id) { canVendorAccept vendorAcceptIneligibilityReason } }',{id:orderId});
+        if(active)setEligibility(result?.vendorOrder||null);
+      } catch {if(active)setEligibility(null);}
+    }
+    if(orderId)void load();return()=>{active=false;};
+  },[orderId]);
   return (
     <DetailPanel title={t("orders.detail.orderLifecycle", { defaultValue: "Order Lifecycle" })}>
       {/* Onboarding Incoming Alert Box */}
@@ -30,6 +46,7 @@ export default function LifecyclePanel({
         </p>
       </div>
 
+      {eligibility?.canVendorAccept === false && <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{eligibility.vendorAcceptIneligibilityReason || t('orders.paymentNotSecured',{defaultValue:'Payment setup is required before acceptance.'})}</p>}
       {/* Action CTA Buttons */}
       <div className="flex flex-col gap-2">
         {actions.map((action) => {
@@ -52,7 +69,8 @@ export default function LifecyclePanel({
           return (
             <button
               key={action.label}
-              className={`flex w-full min-h-[34px] items-center justify-center gap-2 rounded-xl border text-[12px] font-extrabold cursor-pointer ${buttonClass}`}
+              disabled={isAccept && eligibility?.canVendorAccept === false}
+              className={`flex w-full min-h-[34px] items-center justify-center gap-2 rounded-xl border text-[12px] font-extrabold cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${buttonClass}`}
               onClick={() => onActionClick?.(action)}
               type="button"
             >

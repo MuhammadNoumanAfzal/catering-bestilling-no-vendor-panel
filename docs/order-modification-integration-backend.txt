@@ -1,0 +1,161 @@
+﻿ORDER MODIFICATIONS - REMAINING BACKEND CONFIRMATIONS AND TEST QUERIES
+1 December 2026
+Frontend integration targets backend commit cf263ab. Public schema validation
+succeeded; this is NOT proof of authenticated business logic or real payments.
+No production financial writes or emails were performed by frontend verification.
+
+FRONTEND NOW INTEGRATES
+- All customer order edits submit requestClientOrderModification. No silent
+  direct-update attempt or uncertain mutation fallback.
+- Original order terms remain server-authoritative while pending/awaiting payment.
+- Full outstandingGap, not latest priceDelta, determines difference payment.
+- Numeric and correctly typed Relay IDs match safely; wrong types are rejected.
+- Hosted session amount/order/request/session/approved URL must match fresh data.
+- Customer and vendor panels refresh ledger/status and show Norway deadlines.
+- Customer can withdraw own request; vendor can withdraw own outgoing request.
+  Backend must enforce actor, state, revision, idempotency and payment races.
+- Payment link appears only after approval, with a positive gap and live deadline.
+- Pending/awaiting-payment modifications block another vendor adjustment in UI.
+- No browser code captures, refunds, sends lifecycle emails or overrides canModify.
+
+REMAINING BACKEND ITEMS - PLEASE REPLY WITH EVIDENCE
+1. Confirm deployed commit and authenticated operations against that deployment.
+   A pushed commit, schema validation and 14 unit tests do not establish deployment.
+2. Cancellation policy mismatch: client requested >72h release, 72-24h 50%, <24h
+   full capture; report states >48h/48-24h. Confirm approved business policy and
+   correct server implementation. Modification cutoff is a separate policy.
+3. Late successful webhook after withdrawal/expiry/rejection: do not apply stale
+   terms. Reconcile received funds through an explicit refund/admin-review state.
+   Lock and validate current order revision, request status and payment identity.
+   APPROVED-only duplicate detection does not cover these terminal-state races.
+4. Reuse/lock difference sessions. Concurrent clicks/retries must not create two
+   payable sessions or double-charge. Deduplicate provider event/transaction IDs;
+   an authorized callback followed by capture must not count funds twice.
+5. Confirm numeric AND typed Relay IDs in all queries, mutation inputs, session
+   responses and payment links. Example query Relay IDs must match URL numeric IDs.
+6. Date moves must reconcile hold/capture schedules, deadlines, availability and
+   pending sessions. Confirm protection against concurrent cancellation/delivery.
+7. Decreases: expose whether release/refund is pending, completed or failed.
+   refundableAmount is an estimate, never proof of a completed refund. Do not
+   silently mark outstanding credit settled or lose excess held/captured funds.
+8. Payment deadline must not allow stale changes to be applied after cutoff/event.
+   Document effective deadline and what happens if approval happens near cutoff.
+9. Verify mixed-tax invoice/provider lines from authoritative snapshots, including
+   food, delivery, tips and add-ons; do not use one hardcoded VAT rate for all.
+10. Lifecycle email proof: actual customer/vendor inbox delivery for requests,
+    approvals, rejection, withdrawal, payment-required and applied. SMTP 250 means
+    accepted by provider, not delivered to inbox. Provide sanitized event/outbox/
+    provider IDs and delivery/bounce status, never authentication logs/passwords.
+11. Provide canWithdraw and withdrawal eligibility reason on each request if
+    withdrawal rules are more restrictive than requester + active status. Current
+    UI offers the documented action; server must reject invalid state atomically.
+12. Verify order #52 ledger against actual provider transactions READ-ONLY. The
+    earlier 4000 -> 6000 direct update may have left only 4000 held. A 6400 proposal
+    must reconcile the full 2400 gap, not just the latest 400 delta. Do not charge,
+    refund or alter this order just to make the test pass.
+
+READ-ONLY QUERY (run separately as owning customer and assigned vendor)
+query ModificationAudit($id: ID!) {
+  clientOrder(id: $id) {
+    id status currency invoiceRevision personCount eventDate eventTime grandTotal
+    customerPaymentStatus authorizedAmount capturedAmount refundedAmount
+    outstandingAmount requiresCustomerAction canModify modificationCutoff
+    modificationIneligibilityReason
+    pendingModificationRequest {
+      id status requestedBy oldTotal newTotal priceDelta outstandingGap
+      canApprove canReject eligibilityReason paymentAdjustmentState
+      requiresCustomerReauthorization customerReauthorizationUrl paymentExpiresAt
+      appliedAt appliedInvoiceRevision createdOn
+    }
+    latestModificationRequest {
+      id status requestedBy oldTotal newTotal priceDelta outstandingGap
+      paymentAdjustmentState requiresCustomerReauthorization paymentExpiresAt
+      appliedAt appliedInvoiceRevision rejectionReason createdOn
+    }
+    modificationRequests {
+      id status requestedBy oldTotal newTotal priceDelta outstandingGap
+      paymentAdjustmentState appliedAt appliedInvoiceRevision createdOn
+    }
+  }
+}
+Variables: {"id":"52"}
+Read order #52 only; use dedicated sandbox orders for the writes below.
+
+PREVIEW (owning customer; use an eligible sandbox order)
+query ModificationPreview($orderId: ID!, $input: OrderModificationPreviewInput!) {
+  orderModificationPreview(orderId:$orderId,input:$input) {
+    orderId currentTotal proposedTotal delta invoiceRevision
+    expectedInvoiceRevision isEligible eligibilityReason modificationCutoff
+    cutoffDeadlinePassed paymentAdjustmentState requiresCustomerReauthorization
+  }
+}
+Variables example (replace with real sandbox ID and permitted delivery details):
+{"orderId":"<sandbox-order>","input":{"personCount":16,
+"eventDate":"2027-02-15","eventTime":"10:00","deliveryAddress":"Karl Johans gate 15",
+"deliveryCity":"Oslo","deliveryPostalCode":"0154","deliverySuite":""}}
+
+SUBMIT (owning customer; only sandbox)
+mutation SubmitChange($input:RequestClientOrderModificationInput!) {
+  requestClientOrderModification(input:$input) {
+    success message request {
+      id status oldTotal newTotal priceDelta outstandingGap paymentAdjustmentState
+      requiresCustomerReauthorization paymentExpiresAt
+    }
+  }
+}
+Input: real orderId, proposed delivery/guest fields, fresh expectedInvoiceRevision
+from preview, new UUID idempotencyKey. Identical retries retain that UUID/payload.
+
+DECISION (assigned vendor for customer request; customer for vendor request)
+mutation ApproveChange($requestId:ID!,$expectedInvoiceRevision:Int!,$idempotencyKey:String!) {
+  approveOrderModificationRequest(requestId:$requestId,
+    expectedInvoiceRevision:$expectedInvoiceRevision,idempotencyKey:$idempotencyKey) {
+    success message order {id invoiceRevision personCount grandTotal}
+    request {id status outstandingGap paymentAdjustmentState
+      requiresCustomerReauthorization customerReauthorizationUrl paymentExpiresAt appliedAt}
+  }
+}
+mutation RejectChange($requestId:ID!,$reason:String!,$expectedInvoiceRevision:Int!,$idempotencyKey:String!) {
+  rejectOrderModificationRequest(requestId:$requestId,reason:$reason,
+    expectedInvoiceRevision:$expectedInvoiceRevision,idempotencyKey:$idempotencyKey) {
+    success message request {id status paymentAdjustmentState rejectionReason}
+  }
+}
+Variables: actual requestId, fresh order invoice revision, distinct UUID per action;
+rejection also requires reason. Never use literal placeholders in real requests.
+
+WITHDRAW (requester only, sandbox)
+mutation WithdrawChange($requestId:ID!,$expectedInvoiceRevision:Int!,$idempotencyKey:String!) {
+  withdrawOrderModificationRequest(requestId:$requestId,
+    expectedInvoiceRevision:$expectedInvoiceRevision,idempotencyKey:$idempotencyKey) {
+    success message order {id invoiceRevision canModify}
+    request {id status paymentAdjustmentState}
+  }
+}
+
+DIFFERENCE SESSION (owning customer only in frontend; sandbox)
+mutation DifferenceSession($input:CreateDinteroDifferencePaymentSessionInput!) {
+  createDinteroDifferencePaymentSession(input:$input) {
+    success message orderId adjustmentId sessionId paymentUrl differenceAmount
+  }
+}
+Input: actual orderId, adjustmentId, approved returnUrl. No client amount.
+Expected differenceAmount equals fresh outstandingGap, NOT latest priceDelta.
+After provider webhook, re-run ModificationAudit. Browser return alone is not
+payment confirmation. appliedAt/SETTLED and actual updated terms must agree.
+
+ACCEPTANCE SEQUENCE
+- 400/person x10 =4000; unchanged preview has delta0.
+- Reserved order: propose15 guests =6000. Pending keeps10/4000.
+- Vendor approve: awaiting payment still keeps10/4000; customer gap2000.
+- Successful sandbox provider webhook:15/6000, appliedAt, correct ledger.
+- Historical unpaid-gap case: current6000 with only4000 held, propose6400:
+  difference session must show2400, not400 or6400.
+- Reject/withdraw/fail/expire: original terms/funds preserved; no duplicate money.
+- Test zero/increase/decrease, date moves, cutoff boundary, account isolation,
+  stale revision, concurrent actions, lost response, duplicate/late webhook,
+  authorization then capture, refunds and real email delivery evidence.
+
+No reset --hard is required for deployment. Inspect server working-tree changes
+before using the team's normal deployment process. Email flush sends real queued
+messages; do not mix it into a read-only diagnostic command.
