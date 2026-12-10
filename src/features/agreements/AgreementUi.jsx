@@ -109,7 +109,7 @@ export function AgreementText({ agreement }) {
                 key={j}
                 className="mt-3 whitespace-pre-line break-words text-sm leading-7 text-[#75685d]"
               >
-                {text}
+                {formatClauseParagraph(text)}
               </p>
             ))}
           </section>
@@ -119,6 +119,12 @@ export function AgreementText({ agreement }) {
       )}
     </article>
   );
+}
+function formatClauseParagraph(text) {
+  if (typeof text !== 'string') return text;
+  const match = text.match(/^(\d+\.\d+\s+(?:[A-ZÆØÅ][^.:\n]{2,65}\.)?|\d+\.\d+|[A-E]\.\s+[^\n.]+|“[^”]+”)\s*/);
+  if (!match) return text;
+  return <><strong className="font-semibold text-[#2d241e]">{match[1]}</strong>{text.slice(match[1].length)}</>;
 }
 export function AgreementTimeline({ agreement }) {
   useAgreementLanguage();

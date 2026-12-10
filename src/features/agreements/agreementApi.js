@@ -54,12 +54,15 @@ export async function agreementRequest(operation, variables = {}) {
   return data[root];
 }
 export async function downloadAgreement(id, kind) {
+  const tab = window.open('', '_blank');
+  if (!tab) throw new Error('Please allow pop-ups to open the agreement.');
+  tab.opener = null;
+  try {
   const result = await agreementRequest("access", {
     input: { agreementId: id, kind },
   });
   const url = safeDocumentUrl(result.url);
   if (!url) throw new Error("A secure document link is not available.");
-  const safeId=String(id).replace(/[^a-zA-Z0-9_-]/g,"_");
-  const suffix={ORIGINAL:"original",VENDOR_SIGNED:"signed",FINAL:"final"}[kind]||"document";
-  await downloadAgreementPdf(url,`GoCatering-agreement-${safeId}-${suffix}.pdf`);
+  await downloadAgreementPdf(url, tab);
+  } catch (error) { tab.close(); throw error; }
 }
