@@ -6,6 +6,7 @@ import { getVendorOrderDetail } from "../api/orderApi";
 import { mapVendorOrderDetail } from "../api/orderMappers";
 import { showVendorErrorAlert } from "../../../utils/vendorAlerts";
 import { printVendorOrder } from "../utils/printOrder";
+import { groupOrderDetailAddons } from '../utils/orderDetailAddons.js';
 
 const statusToneClasses = {
   "is-new": "border border-[#bde3f9] bg-[#e3f4ff] text-[#1d70a2]",
@@ -93,7 +94,7 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
     return () => {
       isCancelled = true;
     };
-  }, [orderId]);
+  }, [orderId, t]);
 
   const orderData = useMemo(() => {
     const detailSource = fetchedOrderDetail || orderDetail;
@@ -162,7 +163,7 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
       items,
       bannerImage: items[0]?.image || "",
     };
-  }, [fetchedOrderDetail, order?.status, order?.statusTone, orderDetail, orderId]);
+  }, [fetchedOrderDetail, order?.status, order?.statusTone, orderDetail, orderId, t]);
 
   if (isLoading && !orderData) {
     return (
@@ -177,24 +178,6 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
   if (!orderData) {
     return null;
   }
-
-  const renderAllergenPill = (allergen) => {
-    const clean = allergen.trim();
-    if (clean.toLowerCase() === "none") {
-      return (
-        <span key={clean} className="rounded-[4px] bg-[#f2ece6] px-2 py-0.5 text-[12px] font-extrabold text-[#7a6d63]">
-          {t("orders.detail.none", { defaultValue: "None" })}
-        </span>
-      );
-    }
-    const isSafe = clean.toLowerCase().includes("free") || clean.toLowerCase().includes("vegan") || clean.toLowerCase().includes("vegetarian");
-    const bg = isSafe ? "bg-green-50 text-green-700 border border-green-200" : "bg-[#fff2ec] text-[#d96e39] border border-[#ffe2cc]";
-    return (
-      <span key={clean} className={`rounded-[4px] px-2 py-0.5 text-[12px] font-extrabold ${bg}`}>
-        {clean}
-      </span>
-    );
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto backdrop-blur-[2px]">
@@ -277,11 +260,8 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
               {t("orders.detail.cateringPackageItems", { defaultValue: "Catering Package Items" })}
             </h4>
             
-            {/* Main Package Summary Card */}
             <div className="flex items-center justify-between gap-3 p-3 rounded-[10px] border border-[#efe6de] bg-gradient-to-r from-amber-50/20 to-orange-50/20">
-              <span className="text-[15px] font-extrabold text-[#2b231e] capitalize flex-1">
-                {orderData.name}
-              </span>
+              <span className="text-[14px] font-semibold text-[#2b231e] flex-1">{t('orders.detail.orderTotal', {defaultValue:'Order total'})}</span>
               <span className="text-[15px] font-black text-[#cf6e38] shrink-0">
                 {formatMoney(orderData.price)}
               </span>
@@ -290,17 +270,19 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
             {/* Sub-items Accordion List */}
             <div className="flex flex-col gap-2 pl-2">
               {orderData.items.map((item) => {
-                const isExpanded = expandedItem === item.name;
+                const isExpanded = expandedItem === item.key;
+                const addOns = groupOrderDetailAddons(item.selectedAddons);
 
                 return (
                   <div
-                    key={item.name}
+                    key={item.key}
                     className="flex flex-col rounded-[10px] border border-[#f2ece6] bg-[#faf9f6] overflow-hidden transition-all duration-200"
                   >
                     {/* Collapsible Header */}
                     <button
                       className="flex items-center justify-between gap-3 p-2 cursor-pointer text-left w-full hover:bg-[#f5f1ec] transition"
-                      onClick={() => setExpandedItem(isExpanded ? null : item.name)}
+                      onClick={() => setExpandedItem(isExpanded ? null : item.key)}
+                      aria-expanded={isExpanded}
                       type="button"
                     >
                       <div className="flex items-center gap-3">
@@ -350,24 +332,17 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
                             </div>
                           </div>
                         ) : null}
-                        {item.selectedAddons && item.selectedAddons.length > 0 ? (
+                        {addOns.length > 0 ? (
                           <div className="mt-3 border-t border-[#efe6de] pt-2">
                             <span className="block text-[11px] font-extrabold uppercase tracking-wider text-[#8a7a6d] mb-1">
                               {t("orders.detail.addOns", { defaultValue: "Add-ons" })}
                             </span>
-                            <div className="grid grid-cols-1 gap-1 pl-1">
-                              {item.selectedAddons.map((addon, addonIndex) => (
-                                <span
-                                  key={`${item.key}-addon-${addon?.name || addonIndex}`}
-                                  className="flex items-center gap-1.5 text-[13px] text-[#4a3f35] font-semibold"
-                                >
-                                  <span className="h-1.5 w-1.5 rounded-full bg-[#cf6e38]" />
-                                  {addon?.name || "Add-on"}
-                                  {addon?.quantity ? ` x${addon.quantity}` : ""}
-                                  {addon?.totalPrice || addon?.unitPrice
-                                    ? ` (${formatMoney(addon?.totalPrice || addon?.unitPrice || 0)})`
-                                    : ""}
-                                </span>
+                            <div className="mt-2 divide-y divide-[#eee5dd] overflow-hidden rounded-lg border border-[#eee5dd] bg-[#fdfaf7]">
+                              {addOns.map((addon) => (
+                                <div key={addon.key} className="flex items-start justify-between gap-3 px-3 py-2.5 text-[13px] text-[#4a3f35]">
+                                  <div className="min-w-0"><p className="break-words font-semibold">{addon.name}</p><p className="mt-0.5 text-xs text-[#827469]">{t('orders.detail.qty',{defaultValue:'Qty'})} {addon.quantity ?? 1}{addon.entries > 1 && ` · ${t('orders.detail.entries',{count:addon.entries,defaultValue:'{{count}} identical entries'})}`}</p></div>
+                                  {(addon.totalPrice != null || addon.unitPrice != null) && <span className="shrink-0 font-semibold tabular-nums">{formatMoney(addon.totalPrice ?? addon.unitPrice)}</span>}
+                                </div>
                               ))}
                             </div>
                           </div>
