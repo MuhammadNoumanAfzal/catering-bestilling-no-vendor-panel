@@ -220,7 +220,7 @@ export function mapVendorAddOnNodeToCard(node) {
   return {
     id: node.id,
     title: node.name,
-    description: categorySummary || "Optional add-on",
+    description: node.description?.trim() || categorySummary || "Optional add-on",
     price: formattedPrice,
     meta: formatDietaryTagNames(node.dietaryTags) || "Available add-on",
     image: node.coverImage?.fileUrl || "",
