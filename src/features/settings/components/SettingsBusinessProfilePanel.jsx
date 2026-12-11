@@ -77,6 +77,7 @@ export default function SettingsBusinessProfilePanel({
   handleDeactivateStore,
   handleDeleteStore,
   handleFieldChange,
+  handleLanguageChange,
   handleNotificationToggle,
   handleResetAllSettings,
   handleSave,
@@ -268,7 +269,7 @@ export default function SettingsBusinessProfilePanel({
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <LanguageSettingsCard />
+          <LanguageSettingsCard onChange={handleLanguageChange} disabled={disabled} />
 
           <SettingsSectionCard
             description={t("settings.notificationsDescription", { defaultValue: "Choose which alerts and updates you want to receive." })}

@@ -1,3 +1,5 @@
+import i18n from "../../../i18n/index.js";
+
 const DEFAULT_GRAPHQL_API_URL = "https://api.gocatering.no/graphql/";
 
 const GRAPHQL_API_URL = import.meta.env.DEV ? "/__dev_graphql" : (
@@ -100,6 +102,7 @@ export async function executeGraphqlRequest(query, variables, options = {}) {
 
   const headers = {
     "Content-Type": "application/json",
+    "X-Language": (i18n.resolvedLanguage || i18n.language || "").toLowerCase().startsWith("en") ? "en" : "nb",
   };
 
   if (options.accessToken) {

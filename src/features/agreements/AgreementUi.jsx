@@ -122,7 +122,7 @@ export function AgreementText({ agreement }) {
 }
 function formatClauseParagraph(text) {
   if (typeof text !== 'string') return text;
-  const match = text.match(/^(\d+\.\d+\s+(?:[A-ZÆØÅ][^.:\n]{2,65}\.)?|\d+\.\d+|[A-E]\.\s+[^\n.]+|“[^”]+”)\s*/);
+  const match = text.match(/^(\d+\.\d+\s+(?:[A-ZÆØÅ][^.:\n]{2,65}\.)?|\d+\.\d+|\([a-z]\)(?=\s)|[A-E]\.\s+[^\n.]+|“[^”]+”)\s*/);
   if (!match) return text;
   return <><strong className="font-semibold text-[#2d241e]">{match[1]}</strong>{text.slice(match[1].length)}</>;
 }

@@ -49,6 +49,7 @@ export default function SettingsPage() {
     handleDeleteClosure,
     handleDeleteStore,
     handleFieldChange,
+    handleLanguageChange,
     handleNotificationToggle,
     handlePasswordChange,
     handleProfileImageUpload,
@@ -139,6 +140,7 @@ export default function SettingsPage() {
           handleDeactivateStore={handleDeactivateStore}
           handleDeleteStore={handleDeleteStore}
           handleFieldChange={handleFieldChange}
+          handleLanguageChange={handleLanguageChange}
           handleNotificationToggle={handleNotificationToggle}
           handleResetAllSettings={handleResetAllSettings}
           handleSave={handleSave}

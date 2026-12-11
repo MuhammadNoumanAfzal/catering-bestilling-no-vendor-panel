@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import i18n from "../../../i18n/index.js";
 import { loadStoredAuthSession } from "../../auth/store/authStorage";
 import {
   changeVendorPassword,
@@ -1181,6 +1182,24 @@ export default function useSettingsPageState() {
     [passwordForm, savedSettings, settings],
   );
 
+  async function handleLanguageChange(language) {
+    if (isSaving || !["nb", "en"].includes(language)) return;
+    setIsSaving(true);
+    try {
+      const result = await updateVendorRegionalPreferences(buildRegionalPreferencesInput({ ...savedSettings, language }));
+      if (!result?.success || result.regionalPreferences?.language?.code !== language) {
+        throw new Error(result?.message || "Unable to save language preference.");
+      }
+      setSavedSettings((current) => ({ ...current, language }));
+      setSettings((current) => ({ ...current, language }));
+      await i18n.changeLanguage(language);
+    } catch (error) {
+      await showVendorErrorAlert(error?.message || "Unable to save language preference.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
   return {
     activeTab,
     authUser,
@@ -1194,6 +1213,7 @@ export default function useSettingsPageState() {
     handleDeleteClosure,
     handleDeleteStore,
     handleFieldChange,
+    handleLanguageChange,
     handleNotificationToggle,
     handlePasswordChange,
     handleBannerImageUpload,

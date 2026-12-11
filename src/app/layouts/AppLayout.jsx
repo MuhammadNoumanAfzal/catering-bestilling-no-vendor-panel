@@ -1,5 +1,6 @@
 import { useOfferText } from '../../features/offers/offerText';
 import AgreementBanner from '../../features/agreements/AgreementBanner';
+import NotificationPopover from "./NotificationPopover";
 import { canShowCustomerContact } from "../../features/order/utils/customerVisibility.js";
 import {
   Bell,
@@ -84,7 +85,7 @@ function getInitials(name) {
 export default function AppLayout() {
   const navigate = useNavigate();
   const offerText=useOfferText();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { logout, user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [headerSearch, setHeaderSearch] = useState("");
@@ -104,6 +105,10 @@ export default function AppLayout() {
     : `${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}`;
   const [profileImageUrl, setProfileImageUrl] = useState("");
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const [notificationItems, setNotificationItems] = useState([]);
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+  const desktopNotificationRef = useRef(null);
+  const mobileNotificationRef = useRef(null);
   const prevLatestNotificationIdRef = useRef(null);
   const [isDesktopProfileMenuOpen, setIsDesktopProfileMenuOpen] = useState(false);
   const [isMobileProfileMenuOpen, setIsMobileProfileMenuOpen] = useState(false);
@@ -111,6 +116,12 @@ export default function AppLayout() {
   const mobileProfileMenuRef = useRef(null);
   const searchRef = useRef(null);
   const profileInitials = getInitials(displayName);
+
+  useEffect(() => {
+    function handleEscape(event) { if (event.key === "Escape") setIsNotificationOpen(false); }
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, []);
 
   useEffect(() => {
     let isCancelled = false;
@@ -184,6 +195,7 @@ export default function AppLayout() {
 
         if (!isCancelled) {
           setUnreadNotificationsCount(unreadCount);
+          setNotificationItems((connection?.edges || []).map((edge) => edge?.node).filter(Boolean).slice(0, 10));
 
           if (
             latestNotificationId &&
@@ -246,6 +258,7 @@ export default function AppLayout() {
 
   useEffect(() => {
     function handleClickOutside(event) {
+      if (!desktopNotificationRef.current?.contains(event.target) && !mobileNotificationRef.current?.contains(event.target)) setIsNotificationOpen(false);
       if (
         desktopProfileMenuRef.current &&
         !desktopProfileMenuRef.current.contains(event.target)
@@ -369,8 +382,15 @@ export default function AppLayout() {
   function handleOpenNotifications() {
     setIsDesktopProfileMenuOpen(false);
     setIsMobileProfileMenuOpen(false);
+    setIsNotificationOpen((open) => !open);
+  }
+
+  function seeAllNotifications() {
+    setIsNotificationOpen(false);
     navigate("/notifications");
   }
+
+  const notificationPopover = <NotificationPopover items={notificationItems} unreadCount={unreadNotificationsCount} onSeeAll={seeAllNotifications} norwegian={i18n.resolvedLanguage?.startsWith("no") || i18n.resolvedLanguage?.startsWith("nb")} />;
 
   function renderProfileAvatar(sizeClass = "h-7 w-7", textClass = "text-[11px]") {
     if (profileImageUrl) {
@@ -504,8 +524,11 @@ export default function AppLayout() {
           </div>
 
           <div className="ml-auto flex items-center gap-2 border-l border-[#ebe4de] pl-3 max-[960px]:hidden">
+            <div className="relative" ref={desktopNotificationRef}>
             <button
               onClick={handleOpenNotifications}
+              aria-label={t("layout.nav.notifications", { defaultValue: "Notifications" })}
+              aria-expanded={isNotificationOpen}
               className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full text-[#2f241c] transition hover:bg-[#f5f1ed]"
               type="button"
             >
@@ -516,6 +539,8 @@ export default function AppLayout() {
                 </span>
               ) : null}
             </button>
+            {isNotificationOpen ? notificationPopover : null}
+            </div>
 
             <div className="relative" ref={desktopProfileMenuRef}>
               <button
@@ -577,9 +602,12 @@ export default function AppLayout() {
               <div className="flex items-center justify-between gap-3">
                 <img className="block h-16 w-auto max-w-36 object-contain brightness-0 invert" src="/logo%20(2).png" alt="GoCatering" />
                 <div className="flex items-center gap-2">
+                  <div className="relative" ref={mobileNotificationRef}>
                   <button
                     className="relative inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white"
-                    onClick={() => navigate("/notifications")}
+                    onClick={handleOpenNotifications}
+                    aria-label={t("layout.nav.notifications", { defaultValue: "Notifications" })}
+                    aria-expanded={isNotificationOpen}
                     type="button"
                   >
                     <Bell size={16} />
@@ -589,6 +617,8 @@ export default function AppLayout() {
                       </span>
                     ) : null}
                   </button>
+                  {isNotificationOpen ? notificationPopover : null}
+                  </div>
                   <button
                     className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white"
                     onClick={handleLogout}

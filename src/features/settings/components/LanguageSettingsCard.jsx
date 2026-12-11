@@ -2,7 +2,7 @@ import { Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import SettingsSectionCard from "./SettingsSectionCard";
 
-export default function LanguageSettingsCard() {
+export default function LanguageSettingsCard({ onChange, disabled }) {
   const { i18n, t } = useTranslation();
 
   return (
@@ -16,7 +16,8 @@ export default function LanguageSettingsCard() {
           <span className="text-[13px] font-bold text-[#201914]">{t("settings.displayLanguage")}</span>
           <select
             className="h-[38px] cursor-pointer rounded-[7px] border border-[#cec5bd] bg-white px-3 text-[13px] text-[#201712] outline-none focus:border-[#cf6e38]"
-            onChange={(event) => i18n.changeLanguage(event.target.value)}
+            onChange={(event) => onChange(event.target.value)}
+            disabled={disabled}
             value={i18n.language}
           >
             <option value="nb">{t("settings.norwegian")}</option>

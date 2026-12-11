@@ -3,6 +3,8 @@ import { ag } from "./agreementTranslations.js";
 import { agreementErrorMessage } from "./agreementErrors.js";
 import { executeProtectedGraphqlRequest } from "../../app/api/protectedGraphqlClient";
 import { safeDocumentUrl } from "./agreementModel";
+import i18n from "../../i18n/index.js";
+import { agreementDocumentLanguage } from "./agreementDocumentLanguage.js";
 // Operations validated against the deployed schema; authenticated acceptance testing is still required.
 export const agreementsEnabled =
   import.meta.env.VITE_VENDOR_AGREEMENTS_ENABLED === "true";
@@ -63,6 +65,6 @@ export async function downloadAgreement(id, kind) {
   });
   const url = safeDocumentUrl(result.url);
   if (!url) throw new Error("A secure document link is not available.");
-  await downloadAgreementPdf(url, tab);
+  await downloadAgreementPdf(agreementDocumentLanguage(url, i18n.resolvedLanguage || i18n.language), tab);
   } catch (error) { tab.close(); throw error; }
 }

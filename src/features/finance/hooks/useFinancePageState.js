@@ -19,8 +19,6 @@ import {
 
 const PAGE_SIZE = 10;
 const VENDOR_FINANCE_NOTIFICATION_EVENT = "vendor-finance-notification-received";
-const FINANCE_SUMMARY_ERROR_MESSAGE =
-  "Unable to load finance summary right now. Please try again shortly.";
 const FINANCE_TRANSACTIONS_ERROR_MESSAGE =
   "Unable to load payout activity right now. Please try again shortly.";
 
@@ -114,58 +112,6 @@ export default function useFinancePageState() {
   );
 
   useEffect(() => {
-    let isCancelled = false;
-
-    async function loadHeaderData() {
-      try {
-        const [payoutResult] = await Promise.allSettled([
-          getVendorPayouts({ first: 100, ...payoutQueryVariables }),
-        ]);
-
-        if (isCancelled) {
-          return;
-        }
-
-        const payoutPayload =
-          payoutResult.status === "fulfilled" ? payoutResult.value : null;
-
-        setSummaryCards(mapFinanceSummaryCards(null, payoutPayload));
-        setChartPoints(
-          payoutPayload
-            ? mapPayoutOverviewChart(payoutPayload, {
-                rangePreset: selectedDateOption,
-                customFrom: appliedCustomRange?.from,
-                customTo: appliedCustomRange?.to,
-              })
-            : [],
-        );
-        setPayoutStatuses(payoutPayload ? mapPayoutStatusItems(payoutPayload) : []);
-      } catch (error) {
-        if (!isCancelled) {
-          await showVendorErrorAlert(
-            getSafeFinanceErrorMessage(error, FINANCE_SUMMARY_ERROR_MESSAGE),
-            translateFinanceText("Finance unavailable"),
-          );
-        }
-      }
-    }
-
-    loadHeaderData();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [
-    activeStatus,
-    appliedCustomRange?.from,
-    appliedCustomRange?.to,
-    financeRangeVariables,
-    payoutQueryVariables,
-    refreshTick,
-    selectedDateOption,
-  ]);
-
-  useEffect(() => {
     function handleFinanceNotificationRefresh() {
       setRefreshTick((current) => current + 1);
       setCurrentPage(1);
@@ -206,9 +152,20 @@ export default function useFinancePageState() {
 
         const mapped = mapPayoutTransactions(result);
         setPayoutRows(filterPayoutRowsByStatus(mapped.rows, activeStatus));
+        setSummaryCards(mapFinanceSummaryCards(null, result));
+        setChartPoints(mapPayoutOverviewChart(result, {
+          rangePreset: selectedDateOption,
+          customFrom: appliedCustomRange?.from,
+          customTo: appliedCustomRange?.to,
+        }));
+        setPayoutStatuses(mapPayoutStatusItems(result));
+        setHasLoadedFinance(true);
       } catch (error) {
         if (!isCancelled) {
           setPayoutRows([]);
+          setSummaryCards([]);
+          setChartPoints([]);
+          setPayoutStatuses([]);
           await showVendorErrorAlert(
             getSafeFinanceErrorMessage(
               error,
@@ -229,7 +186,7 @@ export default function useFinancePageState() {
     return () => {
       isCancelled = true;
     };
-  }, [activeStatus, payoutQueryVariables, refreshTick]);
+  }, [activeStatus, payoutQueryVariables, refreshTick, selectedDateOption, appliedCustomRange?.from, appliedCustomRange?.to]);
 
   const totalItems = payoutRows.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
