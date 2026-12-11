@@ -1,5 +1,6 @@
 import { useOfferText } from '../../features/offers/offerText';
 import AgreementBanner from '../../features/agreements/AgreementBanner';
+import CommissionNotice from '../../features/commission/CommissionNotice';
 import NotificationPopover from "./NotificationPopover";
 import { canShowCustomerContact } from "../../features/order/utils/customerVisibility.js";
 import {
@@ -708,6 +709,7 @@ export default function AppLayout() {
         </header>
 
         <main className="vendor-workspace flex-1 p-5 max-[720px]:p-[14px] max-[960px]:pb-[92px]">
+          <CommissionNotice key={user?.id || "signed-out"} userId={user?.id} />
           <AgreementBanner />
           <Outlet key={user?.id || "signed-out"} />
         </main>
