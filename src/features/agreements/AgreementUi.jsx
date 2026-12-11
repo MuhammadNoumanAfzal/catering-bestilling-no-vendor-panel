@@ -1,6 +1,7 @@
 import { ag, useAgreementLanguage, agreementDate } from "./agreementTranslations.js";
 import { FileCheck2, Download, RefreshCw } from "lucide-react";
 import { statusLabel} from "./agreementModel";
+import AgreementTables from "./AgreementTables";
 export const buttonClass =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-[#ca6838] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#b9562b] disabled:cursor-not-allowed disabled:opacity-40";
 export const inputClass =
@@ -112,6 +113,7 @@ export function AgreementText({ agreement }) {
                 {formatClauseParagraph(text)}
               </p>
             ))}
+            <AgreementTables tables={section.tables} />
           </section>
         ))
       ) : (
