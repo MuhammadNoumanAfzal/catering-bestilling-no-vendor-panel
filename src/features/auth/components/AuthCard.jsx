@@ -21,7 +21,7 @@ function Field({
 
   return (
     <label className={`flex flex-col gap-1.5 ${containerClassName || ""}`.trim()}>
-      <span className="type-para text-[#4c4037]">{label}</span>
+      <span className="type-para text-[#1d1713]">{label}</span>
       <div className="relative">
         {prefixText ? (
           <span className="pointer-events-none absolute left-3 top-1/2 inline-flex -translate-y-1/2 items-center text-[13px] font-bold text-[#6f6258]">
@@ -84,7 +84,7 @@ function Field({
         <span className="type-subpara text-[#d76a4a]">{errorText}</span>
       ) : null}
       {!errorText && helperText ? (
-        <span className="type-subpara text-[#aaa094]">{helperText}</span>
+        <span className="type-subpara text-[#29221d]">{helperText}</span>
       ) : null}
     </label>
   );
@@ -139,7 +139,7 @@ export default function AuthCard({
     >
       <form className={`px-[22px] pb-5 pt-6 ${formClassName}`.trim()} onSubmit={handleSubmit}>
         <h1 className="type-h3 m-0 text-center text-[#16110d]">{title}</h1>
-        <p className="type-para mb-[18px] mt-2 text-center text-[#6d6259]">{subtitle}</p>
+        <p className="type-para mb-[18px] mt-2 text-center text-[#29221d]">{subtitle}</p>
 
         {otpValues ? (
           <div className="mb-[18px] mt-1 grid grid-cols-4 gap-2.5">
@@ -178,7 +178,7 @@ export default function AuthCard({
         {rememberMeLabel || auxiliaryLinkLabel ? (
           <div className="mt-2.5 flex items-center justify-between gap-3">
             {rememberMeLabel ? (
-              <label className="type-para inline-flex cursor-pointer items-center gap-1.5 text-[#786d64]">
+              <label className="type-para inline-flex cursor-pointer items-center gap-1.5 text-[#1d1713]">
                 <input
                   checked={Boolean(rememberMeChecked)}
                   className="accent-[#cf6e38]"
@@ -193,7 +193,7 @@ export default function AuthCard({
 
             {auxiliaryLinkLabel && auxiliaryLinkTo ? (
               <Link
-                className="type-para text-[#2f69c8] no-underline hover:underline"
+                className="type-para text-[#c85e2f] no-underline hover:text-[#a84720] hover:underline"
                 to={auxiliaryLinkTo}
               >
                 {auxiliaryLinkLabel}
@@ -223,12 +223,12 @@ export default function AuthCard({
         {extraContent ? <div className="mt-4">{extraContent}</div> : null}
 
         {note ? (
-          <p className="type-para mt-[14px] block text-center text-[#8b8077]">{note}</p>
+          <p className="type-para mt-[14px] block text-center text-[#29221d]">{note}</p>
         ) : null}
 
         {backLinkLabel && backLinkTo ? (
           <Link
-            className="type-para mt-[14px] block text-center text-[#8b8077] no-underline hover:underline"
+            className="type-para mt-[14px] block text-center text-[#c85e2f] no-underline hover:text-[#a84720] hover:underline"
             to={backLinkTo}
           >
             {backLinkLabel}
@@ -236,10 +236,10 @@ export default function AuthCard({
         ) : null}
 
         {footerText ? (
-          <p className="type-para mt-[14px] block text-center text-[#8b8077]">
+          <p className="type-para mt-[14px] block text-center text-[#29221d]">
             {footerText}{" "}
             {footerLinkLabel && footerLinkTo ? (
-              <Link className="mt-1 block whitespace-nowrap text-[#2f69c8] no-underline hover:underline" to={footerLinkTo}>
+              <Link className="mt-1 block whitespace-nowrap text-[#c85e2f] no-underline hover:text-[#a84720] hover:underline" to={footerLinkTo}>
                 {footerLinkLabel}
               </Link>
             ) : null}

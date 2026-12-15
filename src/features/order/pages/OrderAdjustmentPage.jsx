@@ -104,7 +104,7 @@ function buildRemovableItems(orderDetail) {
   const carts = Array.isArray(orderDetail?.raw?.orderCarts) ? orderDetail.raw.orderCarts : [];
 
   if (orderItems.length > 0) {
-    return orderItems.map((item, index) => {
+    return orderItems.filter((item) => item?.hasMenuItems === true).map((item, index) => {
       const product = item?.product || {};
       const selectedAddons = Array.isArray(item?.selectedAddons) ? item.selectedAddons : [];
       const addonsLabel = selectedAddons
@@ -128,7 +128,7 @@ function buildRemovableItems(orderDetail) {
     });
   }
 
-  return carts.map((cart, index) => {
+  return carts.filter((cart) => cart?.item?.hasMenuItems === true).map((cart, index) => {
     const item = cart?.item || {};
 
     return {
@@ -184,6 +184,14 @@ export default function OrderAdjustmentPage() {
         }
 
         const mappedOrder = mapVendorOrderDetail(result, decodedOrderId);
+        if (mappedOrder?.raw?.canAdjust !== true) {
+          await showVendorErrorAlert(
+            mappedOrder?.raw?.adjustmentIneligibilityReason || t("orders.adjustment.noAdjustableItems", { defaultValue: "Order adjustment is only available for menus that contain sub-items." }),
+            t("orders.detail.adjustmentUnavailable", { defaultValue: "Adjustment unavailable" }),
+          );
+          navigate(`/orders/${encodeURIComponent(decodedOrderId)}`);
+          return;
+        }
         if (!canAdjustOrder(mappedOrder?.status)) {
           await showVendorErrorAlert(
             t("orders.adjustment.onlyBeforeDelivered", { defaultValue: "Order adjustment is only available before an order is delivered or canceled." }),

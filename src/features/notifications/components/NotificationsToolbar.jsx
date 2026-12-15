@@ -21,8 +21,8 @@ export default function NotificationsToolbar({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[18px] border border-[#e8ddd4] bg-white px-3 py-3 shadow-[0_10px_24px_rgba(45,31,20,0.05)] max-[760px]:flex-col max-[760px]:items-stretch">
-      <div className="flex min-w-0 flex-wrap items-center gap-2 max-[480px]:grid max-[480px]:grid-cols-3">
+    <div className="flex items-center justify-between gap-3 border-b border-[#ece4dc] pb-5 max-[760px]:flex-col max-[760px]:items-stretch">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-full border border-[#eadfd5] bg-[#fcfaf8] p-1">
         {tabs.map((tab) => {
           const isActive = activeTab === tab;
 

@@ -83,7 +83,8 @@ const messageKeys = {
 export function translateNotificationText(value) {
   if (typeof value !== "string") return value;
   const key = messageKeys[value.trim().toLowerCase()];
-  return key ? i18n.t(`notifications.messages.${key}`) : value;
+  if (key === "archived") return i18n.t("notifications.archived", { defaultValue: "Archived" });
+  return key ? i18n.t(`notifications.messages.${key}`, { defaultValue: value }) : value;
 }
 
 export function formatNotificationTime(value) {

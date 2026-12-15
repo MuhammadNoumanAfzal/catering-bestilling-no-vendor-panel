@@ -5,10 +5,10 @@ import NotificationItem from "./NotificationItem";
 export default function NotificationSection({ label, items, onOpen, onArchive, archivingId, startIndex = 0 }) {
   const { t } = useTranslation();
   return (
-    <section className="rounded-[20px] border border-[#ebe1d8] bg-[linear-gradient(180deg,#fffdfa_0%,#ffffff_100%)] p-4 shadow-[0_10px_24px_rgba(44,29,19,0.04)]">
+    <section>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[18px] font-semibold text-[#1d1713]">{translateNotificationText(label)}</h2>
-        <span className="rounded-full bg-[#f7f1eb] px-2.5 py-1 text-[11px] font-semibold text-[#8a7b6e]">
+        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#9a8f84]">{translateNotificationText(label)}</h2>
+        <span className="text-xs text-[#b0a49a]">
           {items.length}
         </span>
       </div>

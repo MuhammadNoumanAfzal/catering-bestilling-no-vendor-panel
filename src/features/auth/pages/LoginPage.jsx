@@ -103,7 +103,6 @@ export default function LoginPage() {
         footerText={t("auth.login.noAccount")}
         footerLinkLabel={t("auth.login.register")}
         footerLinkTo="/auth/register"
-        note={t("auth.login.note")}
       />
     </AuthLayout>
   );

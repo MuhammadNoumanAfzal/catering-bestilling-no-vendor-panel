@@ -186,6 +186,8 @@ export const GET_VENDOR_ORDER_DETAIL_QUERY = `
   query GetVendorOrderDetail($orderId: ID!) {
     vendorOrder(id: $orderId) {
       id
+      canAdjust
+      adjustmentIneligibilityReason
       invoiceNumber
 
       customerPaymentStatus
@@ -327,6 +329,7 @@ export const GET_VENDOR_ORDER_DETAIL_QUERY = `
       }
       items {
         id
+        hasMenuItems
         productId
         productName
         personCount

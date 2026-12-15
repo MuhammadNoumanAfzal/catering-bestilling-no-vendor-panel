@@ -371,10 +371,11 @@ export default function OrderDetailPage() {
 
   const isAcceptedView = orderDetail.status !== "New";
   const hasActiveModification = modificationRequests.some(request => ['PENDING','PENDING_VENDOR_APPROVAL','PENDING_CUSTOMER_APPROVAL','AWAITING_PAYMENT'].includes(request.status));
-  const canOpenAdjustment = canAdjustOrder(orderDetail.status) && !hasActiveModification;
-  const lifecycleActions = isAcceptedView ? [] : orderDetail.actions;
+  const canOpenAdjustment = orderDetail.raw?.canAdjust === true && canAdjustOrder(orderDetail.status) && !hasActiveModification;
+  const eligibleActions = orderDetail.actions.filter((action) => canOpenAdjustment || !(action?.requestAdjustment || /request changes/i.test(action?.label || "")));
+  const lifecycleActions = isAcceptedView ? [] : eligibleActions;
   const confirmedLifecycleActions = isAcceptedView
-    ? orderDetail.actions.filter((action) => action.label !== "View Details")
+    ? eligibleActions.filter((action) => action.label !== "View Details")
     : [];
   const pendingCustomerRequest =
     modificationRequests.find(
@@ -402,6 +403,10 @@ export default function OrderDetailPage() {
   );
 
   async function handleOpenAdjustmentPage() {
+    if (orderDetail.raw?.canAdjust !== true) {
+      await showVendorErrorAlert(orderDetail.raw?.adjustmentIneligibilityReason || t("orders.adjustment.noAdjustableItems", { defaultValue: "Order adjustment is only available for menus that contain sub-items." }), t("orders.detail.adjustmentUnavailable", { defaultValue: "Adjustment unavailable" }));
+      return;
+    }
     if (hasActiveModification) {
       await showVendorErrorAlert(
         t("orders.detail.customerRequestPendingBlock", { defaultValue: "A customer modification request is already pending for this order. Please approve or reject it before requesting vendor-side changes." }),

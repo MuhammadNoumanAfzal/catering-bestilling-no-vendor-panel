@@ -39,8 +39,8 @@ export default function NotificationsPage() {
   } = useNotificationsPageState();
 
   return (
-    <section className="mx-auto w-full px-5 py-5">
-      <header className="mb-5 rounded-[24px] border border-[#eadfd6] bg-[linear-gradient(135deg,#fffdfb_0%,#fff6ef_100%)] px-5 py-5 shadow-[0_14px_34px_rgba(45,31,20,0.05)]">
+    <section className="w-full space-y-6">
+      <header>
         <div className="flex items-start justify-between gap-4 max-[760px]:flex-col">
           <div>
             <h1 className="type-h2 m-0 text-[#1c1510]">{t("notifications.title", { defaultValue: "Notifications" })}</h1>
@@ -49,17 +49,10 @@ export default function NotificationsPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="rounded-full bg-white px-3 py-2 text-[12px] font-semibold text-[#7d6f63] shadow-[0_4px_14px_rgba(45,31,20,0.05)]">
-              {t("notifications.total", { count: totalCount, defaultValue: `${totalCount} total` })}
-            </span>
-            <span className="rounded-full bg-[#fff0e6] px-3 py-2 text-[12px] font-semibold text-[#cf6e38] shadow-[0_4px_14px_rgba(45,31,20,0.04)]">
-              {t("notifications.unread", { count: unreadCount, defaultValue: `${unreadCount} unread` })}
-            </span>
-          </div>
         </div>
       </header>
 
+      <section className="rounded-[24px] border border-[#ddd4cb] bg-[linear-gradient(180deg,#fffdfb_0%,#ffffff_100%)] p-4 shadow-[0_18px_40px_rgba(28,28,28,0.07)] md:rounded-[28px] md:p-6">
       <NotificationsToolbar
         activeTab={activeTab}
         customRange={customRange}
@@ -136,6 +129,7 @@ export default function NotificationsPage() {
           </button>
         </div>
       ) : null}
+      </section>
 
       <NotificationDetailModal
         isLoading={isDetailLoading}
