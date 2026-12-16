@@ -151,6 +151,7 @@ export default function OrderAdjustmentPage() {
   const { orderId } = useParams();
   const decodedOrderId = useMemo(() => decodeURIComponent(orderId || ""), [orderId]);
   const [orderDetail, setOrderDetail] = useState(null);
+  const [ineligibilityReason, setIneligibilityReason] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   const [reason, setReason] = useState("");
@@ -176,6 +177,7 @@ export default function OrderAdjustmentPage() {
 
     async function loadOrderDetail() {
       setIsLoading(true);
+      setIneligibilityReason("");
 
       try {
         const result = await getVendorOrderDetail(decodedOrderId);
@@ -185,11 +187,7 @@ export default function OrderAdjustmentPage() {
 
         const mappedOrder = mapVendorOrderDetail(result, decodedOrderId);
         if (mappedOrder?.raw?.canAdjust !== true) {
-          await showVendorErrorAlert(
-            mappedOrder?.raw?.adjustmentIneligibilityReason || t("orders.adjustment.noAdjustableItems", { defaultValue: "Order adjustment is only available for menus that contain sub-items." }),
-            t("orders.detail.adjustmentUnavailable", { defaultValue: "Adjustment unavailable" }),
-          );
-          navigate(`/orders/${encodeURIComponent(decodedOrderId)}`);
+          setIneligibilityReason(mappedOrder?.raw?.adjustmentIneligibilityReason || t("orders.adjustment.noAdjustableItems", { defaultValue: "Order adjustment is only available for menus that contain sub-items." }));
           return;
         }
         if (!canAdjustOrder(mappedOrder?.status)) {
@@ -666,7 +664,8 @@ export default function OrderAdjustmentPage() {
 
       if (!payload?.success) {
         setFormErrors(mapErrorsByField(payload?.errors));
-        const errMsg = payload?.message || i18n.t("vendorMessages.adjustmentFailed");
+        const eligibilityError = payload?.errors?.find((error) => ["ORDER_HAS_NO_ADJUSTABLE_MENU_ITEMS", "ORDER_ITEM_HAS_NO_SUB_ITEMS"].includes(error.code));
+        const errMsg = eligibilityError?.message || payload?.message || payload?.errors?.map(error => error.message).filter(Boolean).join(" ") || i18n.t("vendorMessages.adjustmentFailed");
         setSubmitError(errMsg);
         await showVendorErrorAlert(errMsg, i18n.t("vendorMessages.adjustmentRejected"));
         return;
@@ -708,6 +707,10 @@ export default function OrderAdjustmentPage() {
 
   if (isLoading) {
     return <VendorPageLoadingState variant="form" />;
+  }
+
+  if (ineligibilityReason) {
+    return <section className="space-y-4"><Link to={`/orders/${encodeURIComponent(decodedOrderId)}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[#cf6e38] hover:underline"><ChevronLeft size={16} />{t("orders.backToOrder", { defaultValue: "Back to order" })}</Link><div role="alert" className="rounded-xl border border-[#ead8cb] bg-white p-6"><h1 className="text-lg font-semibold">{t("orders.detail.adjustmentUnavailable", { defaultValue: "Adjustment unavailable" })}</h1><p className="mt-2 text-sm text-[#67584d]">{ineligibilityReason}</p></div></section>;
   }
 
   if (!orderDetail) {
