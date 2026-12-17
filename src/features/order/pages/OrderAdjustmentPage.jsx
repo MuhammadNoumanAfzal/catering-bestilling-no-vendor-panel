@@ -1,7 +1,7 @@
 import { formatMoney, parseMoney } from "../../../utils/formatMoney.js";
 import i18n from "../../../i18n";
 import { AlertTriangle, ChevronLeft, ChevronRight, Minus, Plus, Search, UtensilsCrossed } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { showOrderStatusUpdated, showVendorErrorAlert, showVendorSuccessToast } from "../../../utils/vendorAlerts";
@@ -12,7 +12,7 @@ import {
 } from "../api/orderApi";
 import { mapVendorOrderDetail, normalizeBackendStatus } from "../api/orderMappers";
 import { savePendingAdjustment } from "../utils/pendingAdjustments";
-import { getVendorMenus } from "../../menu/api/menuApi";
+import { getVendorMenuDetail, getVendorMenus } from "../../menu/api/menuApi";
 import { resolveMediaUrl } from "../../menu/api/menuMappers";
 import VendorPageLoadingState from "../../../components/shared/VendorPageLoadingState";
 
@@ -162,6 +162,10 @@ export default function OrderAdjustmentPage() {
   const [activeReplacementKey, setActiveReplacementKey] = useState("");
   const [pendingReplacementItem, setPendingReplacementItem] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const replacementSectionRef = useRef(null);
+  const [menuSuggestionsError, setMenuSuggestionsError] = useState(false);
+  const [menuSuggestionsLoading, setMenuSuggestionsLoading] = useState(true);
   const [suggestedList, setSuggestedList] = useState([]);
   const [availableSuggestions, setAvailableSuggestions] = useState([]);
   const [vendorMenuItemSuggestions, setVendorMenuItemSuggestions] = useState([]);
@@ -245,13 +249,27 @@ export default function OrderAdjustmentPage() {
   useEffect(() => {
     let isCancelled = false;
 
-    getVendorMenus()
-      .then((result) => {
+    async function loadMenus() {
+      const menus = [];
+      let after;
+      const cursors = new Set();
+      do {
+        const result = await getVendorMenus(after ? { after } : {});
+        const connection = result?.vendorMenus;
+        if (!Array.isArray(connection?.edges)) throw new Error("Invalid menu list");
+        menus.push(...connection.edges.map(edge => edge?.node).filter(Boolean));
+        if (!connection.pageInfo?.hasNextPage) break;
+        after = connection.pageInfo.endCursor;
+        if (!after || cursors.has(after)) throw new Error("Incomplete menu list");
+        cursors.add(after);
+      } while (!isCancelled);
+      const details = await Promise.allSettled(menus.map(menu => getVendorMenuDetail(menu.id)));
+      return { menus: menus.map((menu, index) => ({ ...menu, ...details[index].value?.vendorMenu })), incomplete: details.some(result => result.status === "rejected" || !result.value?.vendorMenu) };
+    }
+    loadMenus()
+      .then(({ menus, incomplete }) => {
         if (isCancelled) return;
-
-        const menus = Array.isArray(result?.vendorMenus?.edges)
-          ? result.vendorMenus.edges.map((edge) => edge?.node).filter(Boolean)
-          : [];
+        setMenuSuggestionsError(incomplete);
         const imageLookup = menus.reduce((lookup, menu) => {
           const image = resolveMediaUrl(menu.coverImage || menu.image || menu.imageUrl || "");
 
@@ -289,8 +307,8 @@ export default function OrderAdjustmentPage() {
         setVendorMenuItemSuggestions(includedDishes);
       })
       .catch(() => {
-        if (!isCancelled) setVendorMenuItemSuggestions([]);
-      });
+        if (!isCancelled) { setVendorMenuItemSuggestions([]); setMenuSuggestionsError(true); }
+      }).finally(() => { if (!isCancelled) setMenuSuggestionsLoading(false); });
 
     return () => {
       isCancelled = true;
@@ -303,15 +321,16 @@ export default function OrderAdjustmentPage() {
     async function loadSuggestions() {
       const query = searchTerm.trim();
 
-      if (!query) {
+      if (!query && !showAllSuggestions) {
         setAvailableSuggestions([]);
+        setIsSuggestionLoading(false);
         return;
       }
 
       setIsSuggestionLoading(true);
 
       try {
-        const items = await searchVendorAdjustmentItems({ search: query, first: 10 });
+        const items = query ? await searchVendorAdjustmentItems({ search: query, first: 10 }) : [];
         if (!isCancelled) {
           const matchingIncludedDishes = vendorMenuItemSuggestions.filter((item) =>
             `${item.name} ${item.description} ${item.sourceMenuName}`.toLowerCase().includes(query.toLowerCase()),
@@ -346,7 +365,7 @@ export default function OrderAdjustmentPage() {
       isCancelled = true;
       clearTimeout(timeoutId);
     };
-  }, [searchTerm, vendorMenuImageLookup, vendorMenuItemSuggestions]);
+  }, [searchTerm, showAllSuggestions, vendorMenuImageLookup, vendorMenuItemSuggestions]);
 
   useEffect(() => {
     if (!activeReplacementKey || !pendingReplacementItem) {
@@ -491,6 +510,14 @@ export default function OrderAdjustmentPage() {
     void showVendorSuccessToast(t("orders.adjustment.selectReplacementFor", { item: menuItem.title || menuItem.name || t("orders.adjustment.thisIncludedDish", { defaultValue: "this included dish" }), defaultValue: `Select a replacement for ${menuItem.title || menuItem.name || "this included dish"}.` }));
   }
 
+  function openReplacementChoices(orderItem, menuItem, isRequested, key) {
+    if (isRequested) setActiveReplacementKey(key);
+    else toggleMenuItemChange(orderItem, menuItem);
+    setSearchTerm("");
+    setShowAllSuggestions(true);
+    window.requestAnimationFrame(() => replacementSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
   function assignMenuItemReplacement(item) {
     const replacement = {
       menuId: item.sourceMenuId,
@@ -557,13 +584,6 @@ export default function OrderAdjustmentPage() {
     );
     if (item) {
       void showVendorSuccessToast(t("orders.adjustment.itemRemoved", { item: item.name, defaultValue: `${item.name} removed from the adjustment.` }));
-    }
-  }
-
-  function scrollSuggestions() {
-    const element = document.getElementById("suggestion-slider");
-    if (element) {
-      element.scrollBy({ left: 160, behavior: "smooth" });
     }
   }
 
@@ -747,9 +767,9 @@ export default function OrderAdjustmentPage() {
         </div>
       </header>
 
-      <div className="rounded-[16px] border border-[#dfd8cf] bg-white p-6 shadow-[0_2px_8px_rgba(42,27,18,0.06)]">
-        <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(280px,0.85fr)] gap-6 max-[880px]:grid-cols-1">
-          <div className="flex flex-col gap-5">
+      <div className="min-w-0 rounded-[16px] border border-[#dfd8cf] bg-white p-3 shadow-[0_2px_8px_rgba(42,27,18,0.06)] sm:p-5 lg:p-6">
+        <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(260px,0.85fr)] xl:gap-6">
+          <div className="flex min-w-0 flex-col gap-5">
             <div className="flex items-start gap-3 rounded-[10px] border border-[#ffe2cc] bg-[#fff8f2] p-3 text-[13px] font-semibold leading-[1.45] text-[#d96e39]">
               <AlertTriangle size={16} strokeWidth={2.4} className="mt-[2px] shrink-0" />
               <span>
@@ -816,8 +836,8 @@ export default function OrderAdjustmentPage() {
                       key={item.id}
                       className="rounded-[12px] border border-[#f2ece6] bg-white p-3.5 transition hover:bg-[#faf9f6]"
                     >
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex min-w-0 items-start gap-3">
+                      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
                         {item.image ? (
                           <img
                             alt={item.name}
@@ -829,7 +849,7 @@ export default function OrderAdjustmentPage() {
                         )}
                         <div className="flex min-w-0 flex-col">
                           <span
-                            className="text-[14px] font-extrabold text-[#2b231e]"
+                            className="break-words text-[14px] font-extrabold leading-5 text-[#2b231e]"
                           >
                             {item.name}
                           </span>
@@ -837,19 +857,20 @@ export default function OrderAdjustmentPage() {
                             {t("orders.adjustment.orderedQuantity", { defaultValue: "Ordered quantity" })}: {item.quantity}
                           </span>
                           {item.description ? (
-                            <span className="mt-1 text-[11px] leading-5 text-[#88796e]">
+                            <span className="mt-1 line-clamp-3 text-[12px] leading-5 text-[#88796e]">
                               {item.description}
                             </span>
                           ) : null}
                         </div>
                         </div>
-                      <div className="flex flex-col items-end gap-2">
-                        <span className="text-[14px] font-extrabold text-[#2b231e]">{formatCurrency(item.totalPrice)}</span>
+                      <div className="ml-auto flex shrink-0 flex-col items-end gap-2">
+                        <span className="whitespace-nowrap text-[14px] font-extrabold text-[#2b231e]">{formatCurrency(item.totalPrice)}</span>
+                        <button type="button" onClick={() => toggleItem(item.id)} disabled={!modifiedItemIds.includes(item.id) && Object.values(requestedMenuItemChanges).some(change => change.orderItemId === (item.itemId || item.id))} className="rounded-lg border border-[#e6c9ba] bg-white px-3 py-2 text-[12px] font-bold text-[#a64e31] hover:bg-[#fff3ee] disabled:cursor-not-allowed disabled:opacity-50">{modifiedItemIds.includes(item.id) ? t("orders.adjustment.restore", { defaultValue: "Restore" }) : t("orders.remove", { defaultValue: "Remove" })}</button>
                       </div>
                       </div>
-                      {item.menuItems.length ? (
+                      {!modifiedItemIds.includes(item.id) && item.menuItems.length ? (
                         <div className="mt-3 border-t border-[#eee5de] pt-3">
-                          <div className="mb-2 flex items-center justify-between">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
                             <span className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#8a7a6d]">{t("orders.adjustment.includedDishes", { defaultValue: "Included dishes" })}</span>
                             <span className="text-[10px] font-semibold text-[#a18f81]">{t("orders.adjustment.selectDishHelp", { defaultValue: "Select a dish to request a change" })}</span>
                           </div>
@@ -861,15 +882,15 @@ export default function OrderAdjustmentPage() {
                               const isActiveReplacement = activeReplacementKey === menuItemKey;
 
                               return (
-                                <div key={menuItemKey} className={`flex items-start justify-between gap-3 rounded-[8px] border px-3 py-2.5 ${isRequested ? "border-[#f1c0a8] bg-[#fff7f1]" : "border-[#eee5de] bg-[#fcfbfa]"}`}>
-                                  <div className="min-w-0">
-                                    <p className="m-0 text-[12px] font-extrabold text-[#3d3028]">{menuItemIndex + 1}. {menuItem.title || menuItem.name || t("orders.adjustment.includedItem", { defaultValue: "Included item" })}</p>
-                                    {menuItem.description ? <p className="mt-1 text-[11px] leading-4 text-[#817268]">{menuItem.description}</p> : null}
+                                <div key={menuItemKey} className={`flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-[8px] border px-3 py-2.5 ${isRequested ? "border-[#f1c0a8] bg-[#fff7f1]" : "border-[#eee5de] bg-[#fcfbfa]"}`}>
+                                  <div className="min-w-0 flex-1 basis-[150px]">
+                                    <p className="m-0 break-words text-[12px] font-extrabold leading-5 text-[#3d3028]">{menuItemIndex + 1}. {menuItem.title || menuItem.name || t("orders.adjustment.includedItem", { defaultValue: "Included item" })}</p>
+                                    {menuItem.description ? <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-[#817268]">{menuItem.description}</p> : null}
                                   </div>
-                                  <div className="flex shrink-0 flex-col items-end gap-1">
+                                  <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
                                     <button
                                       className={`rounded-[6px] border px-2.5 py-1.5 text-[10px] font-bold transition ${isRequested ? "border-[#d96e39] bg-[#d96e39] text-white" : "border-[#ddd2c8] bg-white text-[#6f6258] hover:border-[#d96e39] hover:text-[#c75c2b]"}`}
-                                      onClick={() => isRequested ? setActiveReplacementKey(menuItemKey) : toggleMenuItemChange(item, menuItem)}
+                                      onClick={() => openReplacementChoices(item, menuItem, isRequested, menuItemKey)}
                                       type="button"
                                     >
                                       {requestedChange?.replacement ? t("orders.adjustment.changeReplacement", { defaultValue: "Change replacement" }) : isActiveReplacement ? t("orders.adjustment.chooseBelow", { defaultValue: "Choose below" }) : isRequested ? t("orders.adjustment.selectReplacement", { defaultValue: "Select replacement" }) : t("orders.adjustment.requestChange", { defaultValue: "Request change" })}
@@ -894,7 +915,7 @@ export default function OrderAdjustmentPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div ref={replacementSectionRef} className="scroll-mt-24 flex flex-col gap-1.5">
               <span className="text-[16px] font-extrabold text-[#1c1510]">{t("orders.adjustment.suggestionTitle", { defaultValue: "3. Suggestion (Optional)" })}</span>
               <span className="text-[13px] font-bold text-[#8a7a6d]">
                 {t("orders.adjustment.suggestionHelp", { defaultValue: "Search a replacement from your menus for the customer to review." })}
@@ -932,49 +953,51 @@ export default function OrderAdjustmentPage() {
                     className="h-10 w-full rounded-[8px] border border-[#d8cec4] bg-white pl-9 pr-3 text-[13px] font-semibold text-[#1c1510] placeholder-[#a49a90] transition focus:border-[#cf6e38] focus:outline-none"
                   />
                 </div>
+                <button type="button" onClick={() => { setSearchTerm(""); setShowAllSuggestions(current => !current); }} className="mt-3 rounded-lg border border-[#e5c9b7] bg-white px-3 py-2 text-[12px] font-bold text-[#b75b2d] hover:bg-[#fff2ea]">{showAllSuggestions && !searchTerm ? (/^(no|nb|nn)/i.test(i18n.language) ? "Skjul alle" : "Hide all") : (/^(no|nb|nn)/i.test(i18n.language) ? "Se alle retter" : "See all dishes")}</button>
+                {menuSuggestionsError && <p role="status" className="mt-2 text-[12px] text-[#a45b35]">{/^(no|nb|nn)/i.test(i18n.language) ? "Noen retter kunne ikke lastes inn. Oppdater siden og prøv igjen." : "Some dishes could not be loaded. Refresh the page and try again."}</p>}
               </div>
 
-              <div className="relative mt-1">
+              <div className="mt-1 min-w-0">
                 <div
                   id="suggestion-slider"
-                  className="hide-scrollbar flex gap-2.5 overflow-x-auto scroll-smooth pb-1 pr-8"
+                  className="grid grid-cols-1 gap-3 min-[600px]:grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))]"
                 >
                   {availableSuggestions.map((item) => (
                     <div
                       key={item.id}
-                      className="flex w-[180px] shrink-0 flex-col gap-2 rounded-[12px] border border-[#efe6de] bg-white p-3 shadow-sm transition duration-200 hover:border-[#cf6e38] hover:shadow-md"
+                      className="flex min-w-0 flex-col rounded-[14px] border border-[#eadfd6] bg-white p-3 shadow-sm transition duration-200 hover:border-[#dca887] hover:shadow-md"
                     >
                       {item.image ? (
                         <img
                           alt={item.name}
                           src={item.image}
-                          className="h-24 w-full rounded-[8px] object-cover"
+                          className="h-32 w-full rounded-[10px] object-cover"
                         />
                       ) : (
-                        <div className="flex h-24 w-full flex-col items-center justify-center rounded-[8px] bg-[#f7f2ec] text-[#b28c73]">
+                        <div className="flex h-32 w-full flex-col items-center justify-center rounded-[10px] bg-[#f7f2ec] text-[#b28c73]">
                           <UtensilsCrossed size={22} />
                           <span className="mt-1 text-[10px] font-bold uppercase tracking-[0.08em]">{t("orders.adjustment.menuDish", { defaultValue: "Menu dish" })}</span>
                         </div>
                       )}
-                      <div className="flex flex-col gap-0.5">
-                        <strong className="text-[14px] font-extrabold text-[#1c1510]">{item.name}</strong>
-                        <span className="text-[12px] font-semibold text-[#8a7a6d]">
+                      <div className="mt-3 min-w-0 flex-1">
+                        <strong className="line-clamp-2 break-words text-[14px] font-bold leading-5 text-[#1c1510]">{item.name}</strong>
+                        <p className="mt-1 line-clamp-3 break-words text-[12px] leading-5 text-[#786b61]">
                           {item.description || t("orders.detail.noDescription", { defaultValue: "No description available" })}
-                        </span>
+                        </p>
                       </div>
                       {item.isMenuItemSuggestion ? (
-                        <span className="mt-1 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#5d8b68]">
+                        <span className="mt-3 text-[11px] font-extrabold uppercase tracking-[0.08em] text-[#5d8b68]">
                           {t("orders.adjustment.includedInMenuPrice", { defaultValue: "Included in menu price" })}
                         </span>
                       ) : (
-                        <span className="mt-1 text-[13px] font-extrabold text-[#cf6e38]">
+                        <span className="mt-3 text-[14px] font-extrabold text-[#cf6e38]">
                           {formatCurrency(item.price)}
                         </span>
                       )}
                       <button
                         type="button"
                         onClick={() => addSuggestion(item)}
-                        className="mt-1 flex h-8 w-full cursor-pointer items-center justify-center rounded-[6px] border border-[#ffe2cc] bg-[#fff2ec] text-[13px] font-bold text-[#d96e39] transition hover:border-[#d96e39] hover:bg-[#d96e39] hover:text-white active:scale-95"
+                        className="mt-3 flex min-h-10 w-full cursor-pointer items-center justify-center rounded-lg border border-[#f1d4c3] bg-[#fff4ed] px-2 py-2 text-center text-[13px] font-bold text-[#bd592a] transition hover:border-[#d96e39] hover:bg-[#d96e39] hover:text-white active:scale-95"
                       >
                         {item.isMenuItemSuggestion ? activeReplacementKey ? t("orders.adjustment.useAsReplacement", { defaultValue: "Use as replacement" }) : t("orders.adjustment.selectReplacement", { defaultValue: "Select replacement" }) : t("orders.adjustment.addItem", { defaultValue: "+ Add item" })}
                       </button>
@@ -982,11 +1005,11 @@ export default function OrderAdjustmentPage() {
                   ))}
                 </div>
 
-                {isSuggestionLoading ? (
+                {isSuggestionLoading || (showAllSuggestions && menuSuggestionsLoading) ? (
                   <div className="mt-2 text-[12px] font-semibold text-[#8a7a6d]">{t("orders.adjustment.loadingSuggestions", { defaultValue: "Loading suggestions..." })}</div>
                 ) : null}
 
-                {!isSuggestionLoading && searchTerm.trim() && availableSuggestions.length === 0 ? (
+                {!isSuggestionLoading && !menuSuggestionsLoading && (searchTerm.trim() || showAllSuggestions) && availableSuggestions.length === 0 ? (
                   <div className="mt-2 text-[12px] font-semibold text-[#8a7a6d]">{t("orders.adjustment.noMatchingItems", { defaultValue: "No matching items found." })}</div>
                 ) : null}
 
@@ -994,13 +1017,6 @@ export default function OrderAdjustmentPage() {
                   <p className="mt-2 text-[12px] font-bold text-[#b42318]">{formErrors.replacement}</p>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={scrollSuggestions}
-                  className="absolute right-0 top-1/2 flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-[#efe6de] bg-white text-[#7a6d63] shadow-md transition hover:bg-[#faf7f4]"
-                >
-                  <ChevronRight size={16} />
-                </button>
               </div>
 
             </div>
@@ -1116,8 +1132,8 @@ export default function OrderAdjustmentPage() {
             <div className="rounded-[10px] border border-[#efe6de] bg-[#fcf8f4] px-4 py-3 text-[13px] font-semibold leading-[1.6] text-[#6f655d]"> {i18n.t("vendorMessages.locked")} </div>
           </div>
 
-          <div className="flex flex-col">
-            <div className="sticky top-[10px] flex flex-col gap-4 rounded-[12px] border border-[#f5ede4] bg-[#fff6ed] p-4.5 shadow-sm">
+          <div className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-col gap-4 rounded-[12px] border border-[#f5ede4] bg-[#fff6ed] p-4 shadow-sm xl:sticky xl:top-[10px]">
               <strong className="text-[16px] font-extrabold text-[#1c1510]">{t("orders.adjustment.orderSummary", { defaultValue: "Order Summary" })}</strong>
 
               <div className="flex flex-col gap-3 border-t border-[#f2ece6] pt-3 text-[13px]">
@@ -1147,7 +1163,7 @@ export default function OrderAdjustmentPage() {
 
                 <div className="flex items-start justify-between">
                   <span className="font-bold text-[#8a7a6d]">{t("orders.deliveryAddress", { defaultValue: "Delivery Address" })}</span>
-                  <span className="max-w-[170px] text-right font-extrabold leading-[1.3] text-[#1c1510]">
+                  <span className="ml-3 min-w-0 max-w-[60%] break-words text-right font-extrabold leading-[1.3] text-[#1c1510]">
                     {orderDetail.logistics?.fullAddress || orderDetail.logistics?.deliveryAddress || "-"}
                   </span>
                 </div>
