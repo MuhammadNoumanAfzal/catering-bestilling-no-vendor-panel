@@ -19,8 +19,8 @@ export default function OfferQuoteForm({ request, text, busy, activeAction, pric
       <p className="mt-2 text-[15px]!">{text('The offer is valid from when you send it. Choose how many days the customer has to accept and pay.','Tilbudet gjelder fra det sendes. Velg hvor mange dager kunden har til å godta og betale.')}</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="grid content-start gap-2 text-[15px]!">{text('Price per person (NOK)','Pris per person (NOK)')}
-          <input required disabled={busy} inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder={String(request.normalPricePerPerson)} className="w-full min-w-0 rounded-lg border border-[#ded7d0] p-3 focus-visible:outline-2 focus-visible:outline-[#cf6e38]"/>
-          {price&&!priceValid&&<small className="text-red-800">{text('Above 0 and below the original menu price.','Over 0 og under opprinnelig menypris.')}</small>}
+          <input required disabled={busy} inputMode="decimal" value={price} onChange={e=>setPrice(e.target.value)} placeholder={String(request.normalPricePerPerson)} aria-invalid={Boolean(price && !priceValid)} aria-describedby={price && !priceValid ? 'quote-price-error' : undefined} className="w-full min-w-0 rounded-lg border border-[#ded7d0] p-3 focus-visible:outline-2 focus-visible:outline-[#cf6e38]"/>
+          {price&&!priceValid&&<small id="quote-price-error" role="alert" className="text-red-800">{text('Offer price must be above zero and lower than the normal menu price.','Tilbudsprisen må være over null og lavere enn vanlig menypris.')}</small>}
         </label>
         <label className="grid content-start gap-2 text-[15px]!">{text('Offer valid for','Tilbudet gjelder i')}
           <select disabled={busy} value={customDuration?'custom':validityDays} onChange={e=>{const custom=e.target.value==='custom';setCustomDuration(custom);if(!custom)setValidityDays(e.target.value);}} className="w-full rounded-lg border border-[#ded7d0] bg-white p-3 focus-visible:outline-2 focus-visible:outline-[#cf6e38]">

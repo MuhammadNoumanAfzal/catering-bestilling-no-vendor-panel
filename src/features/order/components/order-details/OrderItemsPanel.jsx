@@ -1,7 +1,7 @@
 import { formatMoney } from "../../../../utils/formatMoney.js";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
+import { Package, Plus } from "lucide-react";
 import DetailPanel from "./DetailPanel";
 import OrderDetailModal from "../OrderDetailModal";
 
@@ -13,55 +13,55 @@ function formatAddonPrice(value, t) {
 }
 
 export default function OrderItemsPanel({ orderItem, note, addOns, orderId, order }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const norwegian = /^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const heroImage = orderItem?.image || order?.raw?.orderCarts?.[0]?.item?.coverImage?.fileUrl || "";
+  const rawItems = Array.isArray(order?.raw?.items) ? order.raw.items : [];
+  const carts = Array.isArray(order?.raw?.orderCarts) ? order.raw.orderCarts : [];
+  const items = rawItems.length ? rawItems.map((item, index) => ({
+    id: item.id || index,
+    name: item.productName || item.name || t("orders.detail.item", { defaultValue: "Item" }),
+    image: item.product?.coverImage?.fileUrl || item.coverImage?.fileUrl || item.imageUrl,
+    description: item.description || item.product?.description,
+    quantity: item.quantity,
+    guests: item.personCount,
+    total: item.lineTotal,
+    dishes: Array.isArray(item.product?.menuItems) ? item.product.menuItems : (item.product?.menuItems?.edges || []).map(edge => edge?.node).filter(Boolean),
+  })) : carts.map((cart, index) => ({
+    id: cart.id || index, name: cart.item?.name || cart.item?.title || t("orders.detail.item", { defaultValue: "Item" }),
+    image: cart.item?.coverImage?.fileUrl, description: cart.item?.description,
+    quantity: cart.quantity, guests: cart.personCount, total: cart.totalPriceWithTax,
+    dishes: Array.isArray(cart.item?.menuItems) ? cart.item.menuItems : (cart.item?.menuItems?.edges || []).map(edge => edge?.node).filter(Boolean),
+  }));
+  if (!items.length && orderItem?.name) items.push({ id: "fallback", name: orderItem.name, image: orderItem.image, description: orderItem.description, dishes: [] });
   const hasSpecialInstructions = Boolean(`${note ?? ""}`.trim());
   const visibleAddOns = Array.isArray(addOns) ? addOns.filter((addon) => addon?.name) : [];
 
   return (
     <>
       <DetailPanel title={t("orders.detail.menuItems", { defaultValue: "Menu Items" })}>
-        <div className="rounded-[10px] bg-[#f4f7fb] p-3">
-          <div className="flex items-start gap-3">
-            <div
-              className="h-[68px] w-[74px] shrink-0 rounded-[9px] border border-[#e5ddd6] bg-[#fffdfb] bg-cover bg-center"
-              style={heroImage ? { backgroundImage: `url("${heroImage}")` } : undefined}
-              aria-hidden="true"
-            />
-            <div className="min-w-0 flex-1">
-              <strong className="block text-[18px] font-extrabold leading-[1.2] text-[#17120e] sm:text-[19px]">
-                {orderItem.name}
-              </strong>
-              <p className="mt-1 text-[14px] font-medium leading-[1.45] text-[#6f6358]">
-                {t("orders.itemCount", { count: orderItem.includedItems.length })}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-2.5">
-            <div className="text-[14px] font-bold leading-[1.45] text-[#8d837b]">
-              {orderItem.description}
-            </div>
-            <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 md:grid-cols-2">
-              {orderItem.includedItems.map((item) => (
-                <span
-                  key={item}
-                  className="flex items-start gap-1.5 text-[12px] font-semibold leading-[1.4] text-[#54483f]"
-                >
-                  <span className="mt-[6px] h-1.5 w-1.5 shrink-0 rounded-full bg-[#74706c]" />
-                  <span>{item}</span>
-                </span>
-              ))}
-            </div>
-            <button
-              className="mt-2.5 inline-flex h-8 cursor-pointer items-center justify-center rounded-[8px] border border-[#d8d1ca] bg-white px-3 text-[13px] font-semibold text-[#75695f]"
-              onClick={() => setIsModalOpen(true)}
-              type="button"
-            >
-              {t("orders.viewDetails", { defaultValue: "View Details" })}
-            </button>
-          </div>
+        <div className="space-y-3">
+          {items.map((item) => (
+            <article key={item.id} className="rounded-xl border border-[#eadfd5] bg-[#fffdfa] p-3 sm:p-4">
+              <div className="flex items-start gap-3 sm:gap-4">
+                {item.image ? <img src={item.image} alt="" className="h-16 w-16 shrink-0 rounded-lg border border-[#eee4dc] object-cover sm:h-20 sm:w-20" /> : <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-[#fff1e8] text-[#c96a37] sm:h-20 sm:w-20" aria-hidden="true"><Package size={24} /></div>}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <h3 className="m-0 min-w-0 break-words text-[16px] font-bold leading-snug text-[#211813]">{item.name}</h3>
+                    {item.total != null && item.total !== "" && <span className="text-[14px] font-bold text-[#211813]">{formatMoney(item.total)}</span>}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2 text-[12px] font-semibold text-[#6f6055]">
+                    {Number(item.quantity) > 0 && <span className="rounded-full bg-[#f5eee8] px-2.5 py-1">{t("orders.detail.qty", { defaultValue: "Qty" })} {item.quantity}</span>}
+                    {Number(item.guests) > 0 && <span className="rounded-full bg-[#f5eee8] px-2.5 py-1">{item.guests} {norwegian ? "gjester" : "guests"}</span>}
+                  </div>
+                </div>
+              </div>
+              {item.dishes.length > 0 && <div className="mt-3 border-t border-[#f0e7df] pt-3"><p className="text-[12px] font-bold uppercase tracking-wide text-[#8a7a6d]">{t("orders.print.includedDishes", { defaultValue: "Included dishes" })}</p><ul className="mt-2 grid list-disc gap-x-6 gap-y-1 pl-4 text-[13px] leading-5 text-[#54483f] sm:grid-cols-2">{item.dishes.map((dish, index) => <li key={dish.id || index}>{dish.title || dish.name}</li>)}</ul></div>}
+              {item.description && <details className="mt-3 text-[13px] text-[#6f6055]"><summary className="cursor-pointer font-semibold text-[#b65d2f]">{norwegian ? "Beskrivelse" : "Description"}</summary><p className="mt-2 whitespace-pre-line break-words leading-5">{item.description}</p></details>}
+            </article>
+          ))}
+          {!items.length && <p className="rounded-xl bg-[#faf7f4] p-4 text-sm text-[#786b61]">{t("orders.print.noItems", { defaultValue: "No items available." })}</p>}
+          <button className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-[#e2c9b9] bg-white px-3 text-[13px] font-semibold text-[#b65d2f] hover:bg-[#fff6ef]" onClick={() => setIsModalOpen(true)} type="button">{t("orders.viewDetails", { defaultValue: "View Details" })}</button>
         </div>
 
         {visibleAddOns.length > 0 ? (
