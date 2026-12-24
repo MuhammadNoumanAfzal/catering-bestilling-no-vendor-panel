@@ -44,6 +44,7 @@ import {
   showVendorSuccessToast,
 } from "../../../utils/vendorAlerts";
 import { dispatchVendorProfileUpdated } from "../../../utils/vendorProfileEvents";
+import { mergePayoutDraft } from "../api/payoutProfileDraft.js";
 import { uploadFileAsset, uploadMenuImage } from "../../menu/api/menuUploadApi";
 import {
   getCurrentYear,
@@ -284,6 +285,7 @@ export default function useSettingsPageState() {
       ? {
           ...mappedPage.settings,
           ...storedDraft.settings,
+          payoutProfile: mergePayoutDraft(mappedPage.settings.payoutProfile, storedDraft.settings.payoutProfile),
           account: {
             ...mappedPage.settings.account,
             ...(storedDraft.settings.account || {}),
@@ -331,6 +333,7 @@ export default function useSettingsPageState() {
           ? {
               ...mappedPage.settings,
               ...storedDraft.settings,
+              payoutProfile: mergePayoutDraft(mappedPage.settings.payoutProfile, storedDraft.settings.payoutProfile),
               account: {
                 ...mappedPage.settings.account,
                 ...(storedDraft.settings.account || {}),
@@ -395,9 +398,10 @@ export default function useSettingsPageState() {
       return;
     }
 
+    const draftPayoutProfile = Object.fromEntries(Object.entries(settings.payoutProfile || {}).filter(([key]) => !key.startsWith("dintero")));
     persistSettingsDraft(authUser.id, {
       activeTab,
-      settings,
+      settings: { ...settings, payoutProfile: draftPayoutProfile },
     });
   }, [activeTab, authUser?.id, isLoading, savedSettings, settings]);
 
@@ -828,6 +832,7 @@ export default function useSettingsPageState() {
           ...nextSettings,
           payoutProfile: {
             ...nextSettings.payoutProfile,
+            ...result.payoutProfile,
             payoutMethod:
               result.payoutProfile?.payoutMethod || nextSettings.payoutProfile.payoutMethod,
             dinteroAccountId: result.payoutProfile?.dinteroAccountId ?? nextSettings.payoutProfile.dinteroAccountId,

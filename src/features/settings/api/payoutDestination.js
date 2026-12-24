@@ -1,5 +1,3 @@
-export function dinteroPayoutFields(profile) {
- const dinteroAccountId=String(profile?.dinteroAccountId || "").trim();
- if(profile?.payoutMethod === "DINTERO" && !dinteroAccountId) throw new Error("A Dintero payout destination ID is required.");
- return {dinteroAccountId};
+export function safeDinteroUrl(value) {
+  try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password ? url.href : ""; } catch { return ""; }
 }

@@ -32,6 +32,7 @@ export async function agreementRequest(operation, variables = {}) {
     data = await executeProtectedGraphqlRequest(documents[operation], variables);
   } catch (error) {
     error.code ||= error.graphqlErrors?.[0]?.extensions?.code;
+    if (error.code === "DINTERO_APPROVAL_REQUIRED") throw error;
     const fallback = agreementErrorMessage({code:error.code});
     error.message = ag(fallback === "Unable to complete the agreement request. Please try again." ? agreementErrorMessage(error) : fallback);
     throw error;

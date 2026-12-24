@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dinteroPayoutFields} from './payoutDestination.js';
-test('Dintero onboarding requires a destination, trims it and never self-verifies',()=>{
- assert.throws(()=>dinteroPayoutFields({payoutMethod:'DINTERO',dinteroAccountId:' '}));
- assert.deepEqual(dinteroPayoutFields({payoutMethod:'DINTERO',dinteroAccountId:' dest_123 ',bankDetailsVerified:true}),{dinteroAccountId:'dest_123'});
+import {safeDinteroUrl} from './payoutDestination.js';
+test('onboarding links require HTTPS and cannot contain credentials',()=>{
+ assert.equal(safeDinteroUrl('https://example.com/form?token=abc'),'https://example.com/form?token=abc');
+ for(const value of ['', 'javascript:alert(1)', 'http://example.com', 'https://user:pass@example.com/', '//example.com/'])assert.equal(safeDinteroUrl(value),'');
 });
-test('bank payout users can save without a Dintero destination',()=>assert.deepEqual(dinteroPayoutFields({payoutMethod:'BANK_TRANSFER'}),{dinteroAccountId:''}));

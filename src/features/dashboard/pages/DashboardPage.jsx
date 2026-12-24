@@ -12,6 +12,7 @@ import SectionCard from "../components/SectionCard";
 import DateRangeDropdown from "../components/DateRangeDropdown";
 import useDashboardPageState from "../hooks/useDashboardPageState";
 import VendorPageLoadingState from "../../../components/shared/VendorPageLoadingState";
+import DinteroProgress from "../components/DinteroProgress";
 
 function buildOrdersTarget(statId, dateFilter, startDate, endDate) {
   const params = new URLSearchParams();
@@ -67,7 +68,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-4 max-[720px]:gap-3">
-      <OfferDashboardCard/><header>
+      <OfferDashboardCard/><DinteroProgress/><header>
         <div>
           <div className="flex flex-wrap items-center gap-3 max-[720px]:gap-2">
             <h1 className="m-0 text-[34px] font-bold tracking-[-0.04em] text-[#18120f]">

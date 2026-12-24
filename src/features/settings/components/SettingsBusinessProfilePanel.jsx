@@ -5,6 +5,7 @@ import SettingsSectionCard from "./SettingsSectionCard";
 import SettingsSelectField from "./SettingsSelectField";
 import SettingsTextField from "./SettingsTextField";
 import SettingsToggleRow from "./SettingsToggleRow";
+import DinteroVerification from "./DinteroVerification";
 import { useTranslation } from "react-i18next";
 import { ChevronDown } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -237,12 +238,10 @@ export default function SettingsBusinessProfilePanel({
           </SettingsSectionCard>
 
           <SettingsSectionCard
-            description={t("settings.payoutDescription", { defaultValue: "Add the bank details the platform should use when sending your manual payouts." })}
+            description={t("settings.payoutDescription", { defaultValue: "Add the bank details used for payouts." })}
             title={t("settings.payoutDetails", { defaultValue: "Payout Bank Details" })}
           >
             <div className="grid grid-cols-2 gap-3 max-[760px]:grid-cols-1">
-              <label className="flex flex-col gap-2 text-sm font-semibold">{t("settings.dintero.method")}<select disabled={disabled} value={settings.payoutProfile.payoutMethod} onChange={handleFieldChange("payoutProfile.payoutMethod")} className="rounded-xl border border-[#e3d4c7] bg-white p-3"><option value="BANK_TRANSFER">{t("settings.dintero.bank")}</option><option value="DINTERO">Dintero</option></select></label>
-              {settings.payoutProfile.payoutMethod === "DINTERO" ? <div><SettingsTextField disabled={disabled} label={t("settings.dintero.destination")} onChange={handleFieldChange("payoutProfile.dinteroAccountId")} value={settings.payoutProfile.dinteroAccountId} /><p className="mt-2 text-xs font-normal text-[#7a6d63]">{t("settings.dintero.hint")}</p></div> : null}
               <SettingsTextField disabled={disabled} label={t("settings.accountHolder", { defaultValue: "Account Holder Name" })} onChange={handleFieldChange("payoutProfile.accountHolderName")} placeholder={t("settings.placeholders.accountHolder", { defaultValue: "Enter account holder name" })} value={settings.payoutProfile.accountHolderName} />
               <SettingsTextField disabled={disabled} label={t("settings.bankName", { defaultValue: "Bank Name" })} onChange={handleFieldChange("payoutProfile.bankName")} placeholder={t("settings.placeholders.bankName", { defaultValue: "Enter bank name" })} value={settings.payoutProfile.bankName} />
               <SettingsTextField disabled={disabled} label={t("settings.accountNumber", { defaultValue: "Account Number" })} onChange={handleFieldChange("payoutProfile.accountNumber")} placeholder={t("settings.placeholders.accountNumber", { defaultValue: "Enter account number" })} value={settings.payoutProfile.accountNumber} />
@@ -252,6 +251,8 @@ export default function SettingsBusinessProfilePanel({
               <button className="inline-flex h-10 items-center justify-center rounded-[12px] bg-[#d96e39] px-4 text-[12px] font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled || isSaving || !hasUnsavedChanges} onClick={handleSave} type="button">{isSaving ? t("settings.saving", { defaultValue: "Saving..." }) : t("settings.saveBankDetails", { defaultValue: "Save Bank Details" })}</button>
             </div>
           </SettingsSectionCard>
+
+          <DinteroVerification profile={settings.payoutProfile} />
 
           <SettingsCommissionCard />
 

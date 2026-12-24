@@ -128,6 +128,7 @@ export const GET_VENDOR_SETTINGS_PAGE_QUERY = `
     }
     myVendorPayoutProfile {
       id
+      vendorId dinteroOnboardingStatus dinteroOnboardingStatusLabel dinteroOnboardingStatusLabelEn dinteroOnboardingUrl dinteroApprovalCaseId dinteroOnboardingError dinteroApprovedAt dinteroLastSyncedAt dinteroFormEmailSentAt dinteroIsApproved
       payoutMethod
       dinteroAccountId
       bankDetailsVerified
@@ -200,6 +201,7 @@ export const UPSERT_VENDOR_PAYOUT_PROFILE_MUTATION = `
       message
       payoutProfile {
         id
+        vendorId dinteroOnboardingStatus dinteroOnboardingStatusLabel dinteroOnboardingStatusLabelEn dinteroOnboardingUrl dinteroApprovalCaseId dinteroOnboardingError dinteroApprovedAt dinteroLastSyncedAt dinteroFormEmailSentAt dinteroIsApproved
         payoutMethod
         dinteroAccountId
         bankDetailsVerified
