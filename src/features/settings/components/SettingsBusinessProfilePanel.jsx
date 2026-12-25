@@ -1,5 +1,6 @@
 import SettingsCommissionCard from "./SettingsCommissionCard";
 import LanguageSettingsCard from "./LanguageSettingsCard";
+import SettingsOfferRequestsCard from "./SettingsOfferRequestsCard";
 import SettingsSpecialClosuresSection from "./SettingsSpecialClosuresSection";
 import SettingsSectionCard from "./SettingsSectionCard";
 import SettingsSelectField from "./SettingsSelectField";
@@ -271,6 +272,8 @@ export default function SettingsBusinessProfilePanel({
 
         <div className="flex min-w-0 flex-col gap-3">
           <LanguageSettingsCard onChange={handleLanguageChange} disabled={disabled} />
+
+          <SettingsOfferRequestsCard />
 
           <SettingsSectionCard
             description={t("settings.notificationsDescription", { defaultValue: "Choose which alerts and updates you want to receive." })}

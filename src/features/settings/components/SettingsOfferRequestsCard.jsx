@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, LoaderCircle, Tag } from "lucide-react";
+import { Check, LoaderCircle } from "lucide-react";
 import { executeProtectedGraphqlRequest } from "../../../app/api/protectedGraphqlClient";
+import SettingsSectionCard from "./SettingsSectionCard";
+import SettingsToggleRow from "./SettingsToggleRow";
 
 const GET_VENDOR_OFFER_SETTINGS_QUERY = `
   query GetVendorOfferSettings {
@@ -66,7 +68,7 @@ export default function SettingsOfferRequestsCard() {
 
   useEffect(() => {
     let active = true;
-    executeProtectedGraphqlRequest({ query: GET_VENDOR_OFFER_SETTINGS_QUERY })
+    executeProtectedGraphqlRequest(GET_VENDOR_OFFER_SETTINGS_QUERY, {})
       .then((data) => {
         if (!active) return;
         const vendor = data?.me?.vendor;
@@ -101,13 +103,13 @@ export default function SettingsOfferRequestsCard() {
     setSaving(true);
     try {
       const trimmedAmount = String(minimumOfferAmount ?? "").trim();
-      const data = await executeProtectedGraphqlRequest({
-        query: UPDATE_VENDOR_OFFER_SETTINGS_MUTATION,
-        variables: {
+      const data = await executeProtectedGraphqlRequest(
+        UPDATE_VENDOR_OFFER_SETTINGS_MUTATION,
+        {
           acceptsOfferRequests,
           minimumOfferAmount: trimmedAmount ? trimmedAmount : null,
         },
-      });
+      );
       const result = data?.updateVendorOfferSettings;
       if (!result?.success) {
         setError(
@@ -141,110 +143,84 @@ export default function SettingsOfferRequestsCard() {
   }
 
   return (
-    <section className="mt-5 overflow-hidden rounded-[20px] border border-[#e6dad0] bg-white shadow-[0_8px_22px_rgba(55,31,13,0.04)]">
-      <div className="flex items-center gap-3 border-b border-[#efe6de] bg-[#fffaf6] px-5 py-4">
-        <span className="inline-flex h-9 w-9 items-center justify-center rounded-[12px] border border-[#f2d6c4] bg-[#fff3eb] text-[#cf6e38]">
-          <Tag size={17} />
-        </span>
-        <div>
-          <h2 className="text-[17px] font-bold text-[#14100d]">
-            {isNo ? "Tilbudsforespørsler" : "Request an Offer"}
-          </h2>
-          <p className="text-[12.5px] text-[#3a3029]">
-            {isNo
-              ? "La kunder be om tilbud på større bestillinger over et valgt minstebeløp."
-              : "Allow customers to request a custom offer on larger orders above your minimum amount."}
-          </p>
-        </div>
-      </div>
-
-      <form onSubmit={handleSave} className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-[#efe6de] bg-[#faf7f4] px-4 py-3.5">
-          <div>
-            <p className="text-[14px] font-bold text-[#14100d]">
-              {isNo ? "Ta imot tilbudsforespørsler" : "Accept offer requests"}
-            </p>
-            <p className="mt-0.5 text-[12.5px] text-[#3a3029]">
-              {isNo
-                ? "Når slått av skjules «Be om tilbud» for nye kunder, men eksisterende forespørsler kan fortsatt besvares."
-                : "When turned off, new customers cannot request offers, while existing requests can still be answered."}
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={acceptsOfferRequests}
-            disabled={loading || saving}
-            onClick={() => {
-              setAcceptsOfferRequests((prev) => !prev);
-              setError("");
-              setSuccessMessage("");
-            }}
-            className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer items-center rounded-full transition ${
-              acceptsOfferRequests ? "bg-[#cf6e38]" : "bg-[#d5cbc2]"
-            } disabled:cursor-not-allowed disabled:opacity-60`}
-          >
-            <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${
-                acceptsOfferRequests ? "translate-x-6" : "translate-x-1"
-              }`}
-            />
-          </button>
-        </div>
+    <SettingsSectionCard
+      title={isNo ? "Tilbudsforespørsler" : "Request an offer"}
+      description={
+        isNo
+          ? "La kunder be om tilbud over et valgt minstebeløp."
+          : "Allow customers to request custom offers above your minimum amount."
+      }
+    >
+      <form onSubmit={handleSave} className="space-y-3.5">
+        <SettingsToggleRow
+          checked={acceptsOfferRequests}
+          disabled={loading || saving}
+          helper={
+            isNo
+              ? "Skjuler «Be om tilbud» for nye kunder når slått av."
+              : "Hides Request an Offer for new customers when off."
+          }
+          label={isNo ? "Ta imot tilbudsforespørsler" : "Accept offer requests"}
+          onToggle={() => {
+            setAcceptsOfferRequests((prev) => !prev);
+            setError("");
+            setSuccessMessage("");
+          }}
+        />
 
         <div>
-          <label className="block text-[13px] font-bold text-[#14100d]">
-            {isNo ? "Minstebeløp for tilbud (hele NOK)" : "Minimum order amount for offers (whole NOK)"}
+          <label className="block text-[12.5px] font-semibold text-[#14100d]">
+            {isNo ? "Minstebeløp for tilbud (hele NOK)" : "Minimum order amount (whole NOK)"}
           </label>
-          <div className="mt-1.5 flex max-w-[320px] items-center overflow-hidden rounded-[12px] border border-[#dfd4cb] bg-white focus-within:border-[#cf6e38]">
+          <div className="mt-1.5 flex items-center overflow-hidden rounded-[10px] border border-[#dfd4cb] bg-white focus-within:border-[#cf6e38]">
             <input
               type="text"
               inputMode="numeric"
+              pattern="[0-9]*"
               disabled={loading || saving}
               value={minimumOfferAmount}
               onChange={(e) => {
-                setMinimumOfferAmount(e.target.value);
+                const digitsOnly = e.target.value.replace(/\D/g, "");
+                setMinimumOfferAmount(digitsOnly);
                 setError("");
                 setSuccessMessage("");
               }}
               placeholder="50000"
-              className="w-full px-3.5 py-2.5 text-[14px] font-semibold text-[#14100d] outline-none disabled:bg-[#faf7f4]"
+              className="w-full px-3 py-2 text-[13.5px] font-medium tabular-nums text-[#14100d] outline-none disabled:bg-[#faf7f4]"
             />
-            <span className="border-l border-[#efe6de] bg-[#faf7f4] px-3 py-2.5 text-[13px] font-bold text-[#3a3029]">
+            <span className="border-l border-[#efe6de] bg-[#faf7f4] px-3 py-2 text-[12px] font-semibold text-[#3a3029]">
               kr
             </span>
           </div>
-          <p className="mt-1 text-[12px] text-[#5c5047]">
+          <p className="mt-1 text-[11.5px] leading-4 text-[#6d625a]">
             {isNo
-              ? "Kun hele kroner, f.eks. 50000. Beløpet beholdes selv om du slår funksjonen av og på igjen."
-              : "Whole NOK only, e.g. 50000. Your saved amount is preserved if you toggle off and back on."}
+              ? "Kun hele kroner, f.eks. 50000. Beløpet beholdes hvis du slår av og på igjen."
+              : "Whole NOK only, e.g. 50000. Saved amount is preserved when toggled off and on."}
           </p>
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-[10px] border border-[#f2cccc] bg-[#fff2f2] px-3.5 py-2.5 text-[13px] font-medium text-[#b83636]">
+          <p role="alert" className="rounded-[10px] border border-[#f2cccc] bg-[#fff2f2] px-3 py-2 text-[12.5px] font-medium text-[#b83636]">
             {error}
           </p>
         ) : null}
 
         {successMessage ? (
-          <p role="status" className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#c7e6d1] bg-[#eefaf2] px-3.5 py-2 text-[13px] font-semibold text-[#1c7a42]">
-            <Check size={15} />
+          <p role="status" className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#c7e6d1] bg-[#eefaf2] px-3 py-1.5 text-[12.5px] font-semibold text-[#1c7a42]">
+            <Check size={14} />
             {successMessage}
           </p>
         ) : null}
 
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={loading || saving}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-[12px] bg-[#cf6e38] px-5 py-2.5 text-[13.5px] font-bold text-white shadow-[0_6px_16px_rgba(207,110,56,0.22)] transition hover:bg-[#b95d2b] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saving ? <LoaderCircle size={15} className="animate-spin" /> : null}
-            {isNo ? "Lagre tilbudsinnstillinger" : "Save offer settings"}
-          </button>
-        </div>
+        <button
+          type="submit"
+          disabled={loading || saving}
+          className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] bg-[#cf6e38] px-4 py-2 text-[13px] font-semibold text-white transition hover:bg-[#b95d2b] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving ? <LoaderCircle size={14} className="animate-spin" /> : null}
+          {isNo ? "Lagre tilbudsinnstillinger" : "Save offer settings"}
+        </button>
       </form>
-    </section>
+    </SettingsSectionCard>
   );
 }
