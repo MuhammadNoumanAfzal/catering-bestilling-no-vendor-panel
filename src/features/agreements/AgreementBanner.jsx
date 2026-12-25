@@ -5,10 +5,10 @@ import { useAgreement } from "./agreementContext";
 export default function AgreementBanner() {
   useAgreementLanguage();
   const { agreement, enabled, loading, error } = useAgreement();
-  if (!enabled) return null;
+  if (!enabled || loading) return null;
+  if (!error && (!agreement || agreement.status === "ACTIVE")) return null;
   const active = agreement?.status === "ACTIVE";
   const waiting = agreement?.status === "PENDING_APPROVAL";
-  if (active && !loading && !error) return null;
   return (
     <div
       role="status"
