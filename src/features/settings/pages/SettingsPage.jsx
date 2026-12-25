@@ -1,6 +1,7 @@
 import SettingsAccountSecurityPanel from "../components/SettingsAccountSecurityPanel";
 import SettingsActionsBar from "../components/SettingsActionsBar";
 import SettingsBusinessProfilePanel from "../components/SettingsBusinessProfilePanel";
+import SettingsOfferRequestsCard from "../components/SettingsOfferRequestsCard";
 import SettingsTabs from "../components/SettingsTabs";
 import { useTranslation } from "react-i18next";
 import VendorApplicationStatusNotice from "../components/VendorApplicationStatusNotice";
@@ -151,6 +152,7 @@ export default function SettingsPage() {
           handleDeleteClosure={handleDeleteClosure}
         />
       )}
+      {activeTab !== "security" ? <SettingsOfferRequestsCard /> : null}
 
       <SettingsActionsBar
         hasUnsavedChanges={hasUnsavedChanges}

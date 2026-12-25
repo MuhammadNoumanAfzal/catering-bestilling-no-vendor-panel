@@ -12,22 +12,66 @@ export default function OfferPriceCard({ request, text, current, permissions, bu
   const timing = quoteTiming(request.quote);
   const quoted = Boolean(request.quote);
   const inactive=['DECLINED','EXPIRED','CLOSED','WITHDRAWN'].includes(request.status);
-  const hasTarget = request.targetPricePerPerson != null && Number(request.targetPricePerPerson) > 0;
-  const amount = quoted ? request.quote.pricePerPerson : hasTarget ? request.targetPricePerPerson : request.normalPricePerPerson;
+  const requestedItems = Array.isArray(request.requestedItems) ? request.requestedItems : [];
+  const normalTotal = Number(request.normalTotal || 0);
+  const targetTotal = Number(request.targetTotal || 0);
+  const quoteTotal = Number(request.quote?.totalPrice || request.agreedTotal || 0);
+  const isTotalBased = normalTotal > 0 || requestedItems.length > 0;
+  const hasTarget = isTotalBased ? targetTotal > 0 : (request.targetPricePerPerson != null && Number(request.targetPricePerPerson) > 0);
+  const amount = isTotalBased
+    ? (quoted && quoteTotal > 0 ? quoteTotal : hasTarget ? targetTotal : normalTotal)
+    : (quoted ? request.quote.pricePerPerson : hasTarget ? request.targetPricePerPerson : request.normalPricePerPerson);
   const label = quoted && inactive ? text('Previous offer','Tidligere tilbud') : quoted ? text('Vendor offer', 'Leverand\u00f8rens tilbud') : hasTarget ? text('Customer request', 'Kundens \u00f8nske') : text('Menu price', 'Menypris');
+  const discountTotal = Number(request.quote?.discountAmount ?? request.discountAmount ?? (isTotalBased && quoted && quoteTotal > 0 ? Math.max(0, normalTotal - quoteTotal) : 0));
 
   return (
     <DetailPanel title={text('Price summary', 'Prisoversikt')} className="text-[#1a1410]">
       <div>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-2 border-b border-[#ebe2d9] pb-3">
-          <p className="text-[16px]">{label}</p>
-          <strong className="text-[16px] font-semibold">{formatMoney(amount,text)}</strong>
-          <p className="w-full text-right text-[13px]">{text('per person', 'per person')}</p>
+          <p className="text-[16px] font-semibold">{label}</p>
+          <strong className="text-[16px] font-bold tabular-nums">{formatMoney(amount,text)}</strong>
+          {!isTotalBased && <p className="w-full text-right text-[13px]">{text('per person', 'per person')}</p>}
         </div>
-        <dl className="mt-3 grid gap-3 text-[16px]">
-          <div className="flex flex-wrap justify-between gap-2"><dt>{text('Menu price', 'Menypris')}</dt><dd className="font-semibold">{formatMoney(request.normalPricePerPerson,text)}</dd></div>
-          {quoted && hasTarget && <div className="flex flex-wrap justify-between gap-2"><dt>{text('Customer request', 'Kundens \u00f8nske')}</dt><dd className="font-semibold">{formatMoney(request.targetPricePerPerson,text)}</dd></div>}
-          {quoted && <><div className="flex flex-wrap justify-between gap-2 border-t border-[#eee5dc] pt-3"><dt>{text('Food total', 'Mat totalt')}</dt><dd className="font-semibold">{formatMoney(Number(amount)*request.personCount,text)}</dd></div><div className="flex flex-wrap justify-between gap-2"><dt>{text('Customer saves', 'Kunden sparer')}</dt><dd className="font-semibold">{formatMoney((Number(request.normalPricePerPerson)-Number(amount))*request.personCount,text)}</dd></div></>}
+        {requestedItems.length > 0 && (
+          <ul className="mt-3 divide-y divide-[#efe6de] rounded-lg border border-[#efe6de] bg-[#faf7f4] px-3 py-1 text-[13px]">
+            {requestedItems.map((item, idx) => (
+              <li key={`${item.productId || idx}-${idx}`} className="flex items-center justify-between gap-2 py-2">
+                <div>
+                  <p className="font-semibold text-[#14100d]">{item.name}</p>
+                  <p className="text-[12px] text-[#5c5047]">
+                    {item.personCount} {text('guests', 'gjester')} × {formatMoney(item.unitPrice, text)}
+                  </p>
+                </div>
+                <strong className="shrink-0 tabular-nums text-[#14100d]">{formatMoney(item.lineTotal, text)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+        <dl className="mt-3 grid gap-3 text-[15px]">
+          {(quoted || hasTarget) && (
+            <div className="flex flex-wrap justify-between gap-2">
+              <dt>{isTotalBased ? text('Normal total', 'Vanlig totalpris') : text('Menu price', 'Menypris')}</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(isTotalBased ? normalTotal : request.normalPricePerPerson, text)}</dd>
+            </div>
+          )}
+          {quoted && hasTarget && (
+            <div className="flex flex-wrap justify-between gap-2">
+              <dt>{text('Customer request', 'Kundens \u00f8nske')}</dt>
+              <dd className="font-semibold tabular-nums">{formatMoney(isTotalBased ? targetTotal : request.targetPricePerPerson, text)}</dd>
+            </div>
+          )}
+          {quoted && (
+            <>
+              <div className="flex flex-wrap justify-between gap-2 border-t border-[#eee5dc] pt-3">
+                <dt>{text('Food total', 'Mat totalt')}</dt>
+                <dd className="font-semibold tabular-nums">{formatMoney(isTotalBased ? (quoteTotal || amount) : Number(amount) * request.personCount, text)}</dd>
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 text-[#1c7a42]">
+                <dt>{text('Offer discount', 'Tilbudsrabatt')}</dt>
+                <dd className="font-semibold tabular-nums">−{formatMoney(isTotalBased ? discountTotal : (Number(request.normalPricePerPerson) - Number(amount)) * request.personCount, text)}</dd>
+              </div>
+            </>
+          )}
         </dl>
         {quoted && <p className="mt-3 flex items-start gap-2 border-t border-[#ebe2d9] pt-3 text-[14px] leading-6"><Clock3 size={15} className="mt-1 shrink-0"/><span>{text('Valid until', 'Gyldig til')}<br/>{dateTime(request.quote.expiresAt,text)}</span></p>}
         {!current && ['OFFERED','ACCEPTED'].includes(request.status) && <p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-[14px]! text-amber-900">{timing==='scheduled' ? <>{text('Available from', 'Tilgjengelig fra')} {dateTime(request.quote?.startsAt,text)}</> : timing==='expired' ? text('This offer has expired.', 'Tilbudet er utl\u00f8pt.') : text('This offer is not active. Refresh for the latest status.', 'Tilbudet er ikke aktivt. Oppdater for siste status.')}</p>}
