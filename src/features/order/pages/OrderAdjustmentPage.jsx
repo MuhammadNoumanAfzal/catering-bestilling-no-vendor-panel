@@ -668,7 +668,7 @@ export default function OrderAdjustmentPage() {
         orderId: orderDetail?.rawId || decodedOrderId,
         reason: REASON_ENUM_MAP[reason] || "OTHER",
         vendorNote,
-        removedItemsJson,
+        removedItemsJson: JSON.stringify(removedItemsJson),
         addedItemsJson,
         includedDishReplacements,
         idempotencyKey: createIdempotencyKey(),
