@@ -4,5 +4,7 @@ export function customerPaymentStatus(order) {
 export function isCustomerPaymentCleared(order) {
   return customerPaymentStatus(order) === "PAID";
 }
-
-export function isCustomerPaymentReserved(order) { return customerPaymentStatus(order) === "AUTHORIZED"; }
+export function isCustomerPaymentReserved(order) {
+  const s = customerPaymentStatus(order);
+  return s === "AUTHORIZED" || s === "RESERVED";
+}

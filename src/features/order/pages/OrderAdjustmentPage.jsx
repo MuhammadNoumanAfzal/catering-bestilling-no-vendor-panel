@@ -906,20 +906,16 @@ export default function OrderAdjustmentPage() {
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center justify-between gap-2 border-t border-[#f2e8e0] pt-2.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleMenuItemChange(item, menuItem)}
-                                      className={`cursor-pointer rounded-[8px] border px-3 py-1.5 text-[11px] font-bold transition ${
-                                        isRequested
-                                          ? "border-[#bf4335] bg-[#bf4335] text-white hover:bg-[#a63629]"
-                                          : "border-[#f0c9c4] bg-[#fff5f3] text-[#bf4335] hover:border-[#bf4335] hover:bg-[#ffebe8]"
-                                      }`}
-                                    >
-                                      {isRequested
-                                        ? t("orders.adjustment.undo", { defaultValue: "Undo" })
-                                        : t("orders.remove", { defaultValue: "Remove" })}
-                                    </button>
+                                  <div className="flex items-center justify-end gap-2 border-t border-[#f2e8e0] pt-2.5">
+                                    {isRequested ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMenuItemChange(item, menuItem)}
+                                        className="mr-auto cursor-pointer text-[11px] font-bold text-[#bf4335] hover:underline"
+                                      >
+                                        {t("orders.adjustment.undo", { defaultValue: "Undo" })}
+                                      </button>
+                                    ) : null}
                                     <button
                                       className={`cursor-pointer rounded-[8px] border px-3 py-1.5 text-[11px] font-bold transition ${
                                         isRequested
