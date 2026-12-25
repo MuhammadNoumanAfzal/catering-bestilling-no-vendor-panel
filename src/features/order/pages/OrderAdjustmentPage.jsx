@@ -12,6 +12,7 @@ import {
 } from "../api/orderApi";
 import { mapVendorOrderDetail, normalizeBackendStatus } from "../api/orderMappers";
 import { savePendingAdjustment } from "../utils/pendingAdjustments";
+import { uniqueMenuItems } from "../utils/menuItems.js";
 import { getVendorMenuDetail, getVendorMenus } from "../../menu/api/menuApi";
 import { resolveMediaUrl } from "../../menu/api/menuMappers";
 import VendorPageLoadingState from "../../../components/shared/VendorPageLoadingState";
@@ -121,9 +122,7 @@ function buildRemovableItems(orderDetail) {
         totalPrice: parseCurrencyValue(item?.lineTotal ?? item?.lineSubtotal ?? item?.unitPrice),
         image: resolveMediaUrl(product?.coverImage || product?.image || product?.imageUrl || ""),
         description: product?.description || item?.description || addonsLabel,
-        menuItems: Array.isArray(product?.menuItems)
-          ? product.menuItems
-          : (product?.menuItems?.edges || []).map((e) => e?.node).filter(Boolean),
+        menuItems: uniqueMenuItems(product?.menuItems),
       };
     });
   }
@@ -140,7 +139,7 @@ function buildRemovableItems(orderDetail) {
       totalPrice: parseCurrencyValue(cart?.totalPriceWithTax ?? cart?.priceWithTax),
       image: resolveMediaUrl(item?.coverImage || item?.image || item?.imageUrl || ""),
       description: item?.description || "",
-      menuItems: Array.isArray(item?.menuItems) ? item.menuItems : [],
+      menuItems: uniqueMenuItems(item?.menuItems),
     };
   });
 }
@@ -757,11 +756,11 @@ export default function OrderAdjustmentPage() {
           <ChevronLeft size={16} />
           {t("orders.adjustment.backToOrderDetails", { defaultValue: "Back to Order Details" })}
         </Link>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="m-0 text-[34px] font-bold leading-tight tracking-[-0.04em] text-[#19130f]">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 text-[32px] font-bold leading-tight tracking-[-0.04em] text-[#19130f]">
             {t("orders.detail.orderAdjustment", { defaultValue: "Order Adjustment" })}
           </h1>
-          <p className="m-0 text-[13px] font-semibold text-[#8a7a6d]">
+          <p className="m-0 text-[13px] font-medium text-[#3d322b]">
             {t("orders.adjustment.subtitle", { defaultValue: "Let the customer know what needs to be changed in this order." })}
           </p>
         </div>
@@ -784,7 +783,7 @@ export default function OrderAdjustmentPage() {
 
             <div className="relative flex flex-col gap-1.5">
               <span className="text-[16px] font-extrabold text-[#1c1510]">{t("orders.adjustment.reasonTitle", { defaultValue: "1. Reason for Change" })}</span>
-              <span className="text-[13px] font-bold text-[#8a7a6d]">
+              <span className="text-[13px] font-bold text-[#1f1711]">
                 {t("orders.adjustment.reasonHelp", { defaultValue: "Please select the main reason for requesting changes." })}
               </span>
               <button
@@ -826,7 +825,7 @@ export default function OrderAdjustmentPage() {
 
             <div className="flex flex-col gap-1.5">
               <span className="text-[16px] font-extrabold text-[#1c1510]">{t("orders.adjustment.itemsToModify", { defaultValue: "2. Items to Modify" })}</span>
-              <span className="text-[13px] font-bold text-[#8a7a6d]">
+              <span className="text-[13px] font-bold text-[#1f1711]">
                 {t("orders.adjustment.itemsHelp", { defaultValue: "Select an included dish, then choose a replacement from one of your menus." })}
               </span>
               <div className="flex flex-col gap-2 rounded-[10px] border border-[#efe6de] bg-[#faf9f6] p-1.5">
@@ -853,7 +852,7 @@ export default function OrderAdjustmentPage() {
                           >
                             {item.name}
                           </span>
-                          <span className="mt-0.5 text-[11px] font-semibold text-[#8a7a6d]">
+                          <span className="mt-0.5 text-[11px] font-semibold text-[#1f1711]">
                             {t("orders.adjustment.orderedQuantity", { defaultValue: "Ordered quantity" })}: {item.quantity}
                           </span>
                           {item.description ? (
@@ -871,10 +870,10 @@ export default function OrderAdjustmentPage() {
                       {!modifiedItemIds.includes(item.id) && item.menuItems.length ? (
                         <div className="mt-3 border-t border-[#eee5de] pt-3">
                           <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#8a7a6d]">{t("orders.adjustment.includedDishes", { defaultValue: "Included dishes" })}</span>
+                            <span className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#1f1711]">{t("orders.adjustment.includedDishes", { defaultValue: "Included dishes" })}</span>
                             <span className="text-[10px] font-semibold text-[#a18f81]">{t("orders.adjustment.selectDishHelp", { defaultValue: "Select a dish to request a change" })}</span>
                           </div>
-                          <div className="grid gap-2 lg:grid-cols-2">
+                          <div className="grid gap-3 sm:grid-cols-2">
                             {item.menuItems.map((menuItem, menuItemIndex) => {
                               const menuItemKey = `${item.id}:${menuItem.id || menuItem.title || menuItem.name}`;
                               const isRequested = Boolean(requestedMenuItemChanges[menuItemKey]);
@@ -882,22 +881,59 @@ export default function OrderAdjustmentPage() {
                               const isActiveReplacement = activeReplacementKey === menuItemKey;
 
                               return (
-                                <div key={menuItemKey} className={`flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-[8px] border px-3 py-2.5 ${isRequested ? "border-[#f1c0a8] bg-[#fff7f1]" : "border-[#eee5de] bg-[#fcfbfa]"}`}>
-                                  <div className="min-w-0 flex-1 basis-[150px]">
-                                    <p className="m-0 break-words text-[12px] font-extrabold leading-5 text-[#3d3028]">{menuItemIndex + 1}. {menuItem.title || menuItem.name || t("orders.adjustment.includedItem", { defaultValue: "Included item" })}</p>
-                                    {menuItem.description ? <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-[#817268]">{menuItem.description}</p> : null}
+                                <div
+                                  key={menuItemKey}
+                                  className={`flex h-full flex-col justify-between gap-3 rounded-[14px] border p-3.5 transition ${
+                                    isRequested
+                                      ? "border-[#cf6e38] bg-[#fff7f1] shadow-xs"
+                                      : "border-[#eae0d7] bg-white hover:border-[#dfc7b6] hover:shadow-2xs"
+                                  }`}
+                                >
+                                  <div className="flex items-start gap-2.5">
+                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#fff0e5] text-[11px] font-extrabold text-[#cf6e38]">
+                                      {menuItemIndex + 1}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="m-0 break-words text-[13px] font-bold leading-snug text-[#1f1711]">
+                                        {menuItem.title || menuItem.name || t("orders.adjustment.includedItem", { defaultValue: "Included item" })}
+                                      </p>
+                                      {menuItem.description ? (
+                                        <p className="mt-1 line-clamp-2 text-[12px] leading-5 text-[#4a3e36]">
+                                          {menuItem.description}
+                                        </p>
+                                      ) : null}
+                                    </div>
                                   </div>
-                                  <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
+
+                                  <div className="flex items-center justify-between gap-2 border-t border-[#f2e8e0] pt-2.5">
+                                    {isRequested ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => toggleMenuItemChange(item, menuItem)}
+                                        className="cursor-pointer text-[11px] font-bold text-[#bf4335] hover:underline"
+                                      >
+                                        {t("orders.remove", { defaultValue: "Remove" })}
+                                      </button>
+                                    ) : (
+                                      <span />
+                                    )}
                                     <button
-                                      className={`rounded-[6px] border px-2.5 py-1.5 text-[10px] font-bold transition ${isRequested ? "border-[#d96e39] bg-[#d96e39] text-white" : "border-[#ddd2c8] bg-white text-[#6f6258] hover:border-[#d96e39] hover:text-[#c75c2b]"}`}
+                                      className={`cursor-pointer rounded-[8px] border px-3 py-1.5 text-[11px] font-bold transition ${
+                                        isRequested
+                                          ? "border-[#cf6e38] bg-[#cf6e38] text-white"
+                                          : "border-[#efc5b1] bg-[#fff5ee] text-[#cf6e38] hover:border-[#cf6e38] hover:bg-[#cf6e38] hover:text-white"
+                                      }`}
                                       onClick={() => openReplacementChoices(item, menuItem, isRequested, menuItemKey)}
                                       type="button"
                                     >
-                                      {requestedChange?.replacement ? t("orders.adjustment.changeReplacement", { defaultValue: "Change replacement" }) : isActiveReplacement ? t("orders.adjustment.chooseBelow", { defaultValue: "Choose below" }) : isRequested ? t("orders.adjustment.selectReplacement", { defaultValue: "Select replacement" }) : t("orders.adjustment.requestChange", { defaultValue: "Request change" })}
+                                      {requestedChange?.replacement
+                                        ? t("orders.adjustment.changeReplacement", { defaultValue: "Change replacement" })
+                                        : isActiveReplacement
+                                          ? t("orders.adjustment.chooseBelow", { defaultValue: "Choose below" })
+                                          : isRequested
+                                            ? t("orders.adjustment.selectReplacement", { defaultValue: "Select replacement" })
+                                            : t("orders.adjustment.requestChange", { defaultValue: "Request change" })}
                                     </button>
-                                    {isRequested ? (
-                                      <button type="button" onClick={() => toggleMenuItemChange(item, menuItem)} className="text-[10px] font-semibold text-[#a05e38] hover:underline">{t("orders.remove", { defaultValue: "Remove" })}</button>
-                                    ) : null}
                                   </div>
                                 </div>
                               );
@@ -908,7 +944,7 @@ export default function OrderAdjustmentPage() {
                     </article>
                   );
                 }) : (
-                  <div className="rounded-[8px] border border-dashed border-[#d8cec4] bg-white px-4 py-4 text-[13px] font-semibold text-[#8a7a6d]">
+                  <div className="rounded-[8px] border border-dashed border-[#d8cec4] bg-white px-4 py-4 text-[13px] font-semibold text-[#1f1711]">
                     {t("orders.adjustment.noOrderItemsToRemove", { defaultValue: "There are no order items available to remove." })}
                   </div>
                 )}
@@ -917,7 +953,7 @@ export default function OrderAdjustmentPage() {
 
             <div ref={replacementSectionRef} className="scroll-mt-24 flex flex-col gap-1.5">
               <span className="text-[16px] font-extrabold text-[#1c1510]">{t("orders.adjustment.suggestionTitle", { defaultValue: "3. Suggestion (Optional)" })}</span>
-              <span className="text-[13px] font-bold text-[#8a7a6d]">
+              <span className="text-[13px] font-bold text-[#1f1711]">
                 {t("orders.adjustment.suggestionHelp", { defaultValue: "Search a replacement from your menus for the customer to review." })}
               </span>
 
@@ -939,12 +975,12 @@ export default function OrderAdjustmentPage() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-[13px] font-extrabold text-[#1c1510]">{t("orders.adjustment.fromYourMenu", { defaultValue: "From your menu" })}</p>
-                    <p className="mt-0.5 text-[11px] font-semibold text-[#8a7a6d]">{t("orders.adjustment.searchPublishedMenus", { defaultValue: "Search any item from your published menus." })}</p>
+                    <p className="mt-0.5 text-[11px] font-semibold text-[#1f1711]">{t("orders.adjustment.searchPublishedMenus", { defaultValue: "Search any item from your published menus." })}</p>
                   </div>
                   <span className="rounded-full bg-[#fff0e6] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.08em] text-[#c75c2b]">{t("orders.adjustment.menuItem", { defaultValue: "Menu item" })}</span>
                 </div>
                 <div className="relative mt-3 flex items-center">
-                  <Search size={14} className="absolute left-3 text-[#8a7a6d]" />
+                  <Search size={14} className="absolute left-3 text-[#1f1711]" />
                   <input
                     type="text"
                     placeholder={t("orders.adjustment.searchMenuItems", { defaultValue: "Search your menu items..." })}
@@ -1006,11 +1042,11 @@ export default function OrderAdjustmentPage() {
                 </div>
 
                 {isSuggestionLoading || (showAllSuggestions && menuSuggestionsLoading) ? (
-                  <div className="mt-2 text-[12px] font-semibold text-[#8a7a6d]">{t("orders.adjustment.loadingSuggestions", { defaultValue: "Loading suggestions..." })}</div>
+                  <div className="mt-2 text-[12px] font-semibold text-[#1f1711]">{t("orders.adjustment.loadingSuggestions", { defaultValue: "Loading suggestions..." })}</div>
                 ) : null}
 
                 {!isSuggestionLoading && !menuSuggestionsLoading && (searchTerm.trim() || showAllSuggestions) && availableSuggestions.length === 0 ? (
-                  <div className="mt-2 text-[12px] font-semibold text-[#8a7a6d]">{t("orders.adjustment.noMatchingItems", { defaultValue: "No matching items found." })}</div>
+                  <div className="mt-2 text-[12px] font-semibold text-[#1f1711]">{t("orders.adjustment.noMatchingItems", { defaultValue: "No matching items found." })}</div>
                 ) : null}
 
                 {formErrors.replacement ? (
@@ -1024,7 +1060,7 @@ export default function OrderAdjustmentPage() {
             <div className="flex flex-col gap-2">
               <span className="text-[16px] font-extrabold text-[#1c1510]">{t("orders.adjustment.adjustedItems", { defaultValue: "Adjusted Items" })}</span>
               {modifiedItems.length === 0 && suggestedList.length === 0 && !hasCompletedDishReplacements ? (
-                <div className="rounded-[12px] border border-dashed border-[#d8cec4] bg-[#faf9f6] p-4 text-center text-[13px] font-medium italic text-[#8a7a6d]">
+                <div className="rounded-[12px] border border-dashed border-[#d8cec4] bg-[#faf9f6] p-4 text-center text-[13px] font-medium italic text-[#1f1711]">
                   {t("orders.adjustment.noAdjustedItems", { defaultValue: "No items modified or added yet. Select order items above or search suggestions to make adjustments." })}
                 </div>
               ) : (
@@ -1138,31 +1174,31 @@ export default function OrderAdjustmentPage() {
 
               <div className="flex flex-col gap-3 border-t border-[#f2ece6] pt-3 text-[13px]">
                 <div className="flex items-start justify-between">
-                  <span className="font-bold text-[#8a7a6d]">{t("orders.orderId", { defaultValue: "Order ID" })}</span>
+                  <span className="font-bold text-[#1f1711]">{t("orders.orderId", { defaultValue: "Order ID" })}</span>
                   <span className="text-right font-extrabold text-[#1c1510]">{orderDetail.id}</span>
                 </div>
 
                 <div className="flex items-start justify-between">
-                  <span className="font-bold text-[#8a7a6d]">{t("orders.customer", { defaultValue: "Customer" })}</span>
+                  <span className="font-bold text-[#1f1711]">{t("orders.customer", { defaultValue: "Customer" })}</span>
                   <span className="text-right font-extrabold text-[#1c1510]">
                     {orderDetail.customer?.name || t("orders.customerUnavailable", { defaultValue: "Customer unavailable" })}
                   </span>
                 </div>
 
                 <div className="flex items-start justify-between">
-                  <span className="font-bold text-[#8a7a6d]">{t("orders.adjustment.orderDate", { defaultValue: "Order Date" })}</span>
+                  <span className="font-bold text-[#1f1711]">{t("orders.adjustment.orderDate", { defaultValue: "Order Date" })}</span>
                   <span className="text-right font-extrabold text-[#1c1510]">
                     {orderDetail.date} - {orderDetail.time || "-"}
                   </span>
                 </div>
 
                 <div className="flex items-start justify-between">
-                  <span className="font-bold text-[#8a7a6d]">{t("orders.adjustment.persons", { defaultValue: "Persons" })}</span>
+                  <span className="font-bold text-[#1f1711]">{t("orders.adjustment.persons", { defaultValue: "Persons" })}</span>
                   <span className="text-right font-extrabold text-[#1c1510]">{orderDetail.guests}</span>
                 </div>
 
                 <div className="flex items-start justify-between">
-                  <span className="font-bold text-[#8a7a6d]">{t("orders.deliveryAddress", { defaultValue: "Delivery Address" })}</span>
+                  <span className="font-bold text-[#1f1711]">{t("orders.deliveryAddress", { defaultValue: "Delivery Address" })}</span>
                   <span className="ml-3 min-w-0 max-w-[60%] break-words text-right font-extrabold leading-[1.3] text-[#1c1510]">
                     {orderDetail.logistics?.fullAddress || orderDetail.logistics?.deliveryAddress || "-"}
                   </span>
@@ -1176,7 +1212,7 @@ export default function OrderAdjustmentPage() {
 
                   return (
                     <div key={item.label} className="flex items-start justify-between">
-                      <span className="font-bold text-[#8a7a6d]">{item.label}</span>
+                      <span className="font-bold text-[#1f1711]">{item.label}</span>
                       <span className="text-right font-extrabold text-[#1c1510]">{item.value}</span>
                     </div>
                   );
@@ -1197,14 +1233,14 @@ export default function OrderAdjustmentPage() {
                 ) : null}
 
                 <div className="flex items-start justify-between border-t border-[#f2ece6] pt-3">
-                  <span className="font-bold text-[#8a7a6d]">{t("orders.adjustment.oldTotalAmount", { defaultValue: "Old Total Amount" })}</span>
+                  <span className="font-bold text-[#1f1711]">{t("orders.adjustment.oldTotalAmount", { defaultValue: "Old Total Amount" })}</span>
                   <span className="text-right font-extrabold text-[#1c1510]">
                     {formatCurrency(oldTotal)}
                   </span>
                 </div>
 
                 <div className="flex items-start justify-between border-t border-[#f2ece6] pt-3">
-                  <span className="font-bold text-[#8a7a6d]">
+                  <span className="font-bold text-[#1f1711]">
                     {hasPricingChanges ? t("orders.adjustment.updatedTotalAmount", { defaultValue: "Updated Total Amount" }) : t("orders.adjustment.priceImpact", { defaultValue: "Price Impact" })}
                   </span>
                   <span className="text-right text-[16px] font-black text-[#d96e39]">
