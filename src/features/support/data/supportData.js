@@ -1,4 +1,5 @@
 export const supportIssueTypeOptions = [
+  { value: "order-not-received", label: "Order not received", labelKey: "support.issueTypes.orderNotReceived" },
   { value: "payout-delay", label: "Payout delayed", labelKey: "support.issueTypes.payoutDelay" },
   { value: "earning-discrepancy", label: "Earning discrepancy", labelKey: "support.issueTypes.earningDiscrepancy" },
   { value: "order-management", label: "Order management issue", labelKey: "support.issueTypes.orderManagement" },

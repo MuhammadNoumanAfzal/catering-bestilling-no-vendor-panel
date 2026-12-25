@@ -17,6 +17,7 @@ import DeliveryPage from "../../features/delivery/pages/DeliveryPage";
 import FinancePage from "../../features/finance/pages/FinancePage";
 import NotificationsPage from "../../features/notifications/pages/NotificationsPage";
 import OrderDetailPage from "../../features/order/pages/OrderDetailPage";
+import OrderItemsPage from "../../features/order/pages/OrderItemsPage";
 import OrderAdjustmentPage from "../../features/order/pages/OrderAdjustmentPage";
 import OrdersPage from "../../features/order/pages/OrdersPage";
 import ReviewsPage from "../../features/reviews/pages/ReviewsPage";
@@ -47,6 +48,7 @@ export default function AppRouter() {
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="orders" element={<OrdersPage />} /><Route path="offers" element={<OffersPage />} /><Route path="offers/:requestId/:menuSlug?" element={<OffersPage />} />
           <Route path="orders/:orderId" element={<OrderDetailPage />} />
+          <Route path="orders/:orderId/items" element={<OrderItemsPage />} />
           <Route path="orders/:orderId/adjust" element={<OrderAdjustmentPage />} />
           <Route
             path="orders/:orderId/accepted"

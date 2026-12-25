@@ -199,7 +199,15 @@ export async function getVendorOrderDetail(id) {
     }
   }
 
-  return executeProtectedGraphqlRequest(GET_VENDOR_ORDER_DETAIL_QUERY, variables);
+  try {
+    return await executeProtectedGraphqlRequest(GET_VENDOR_ORDER_DETAIL_QUERY, variables);
+  } catch (error) {
+    // Older schemas may not yet expose adjustment eligibility fields. Keep the
+    // order readable, but do not infer permission to adjust without them.
+    if (!isGraphqlFieldContractError(error) || !/canAdjust|adjustmentIneligibilityReason|hasMenuItems/i.test(String(error?.message || ""))) throw error;
+    const compatibilityQuery = GET_VENDOR_ORDER_DETAIL_QUERY.replace(/^\s*(?:canAdjust|adjustmentIneligibilityReason|hasMenuItems)\s*$/gm, "");
+    return executeProtectedGraphqlRequest(compatibilityQuery, variables);
+  }
 }
 
 function getVendorOrderNode(result) {

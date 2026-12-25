@@ -607,8 +607,9 @@ export default function OrderDetailPage() {
         </Link>
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="m-0 text-[34px] font-bold leading-tight tracking-[-0.04em] text-[#19130f]">
-            {t("orders.detail.orderPrefix", { defaultValue: "Order" })}<span className="ml-0.5">{orderDetail.displayId || orderDetail.id}</span>
+            {t("orders.detail.orderPrefix", { defaultValue: "Order" })}{" "}<span>{orderDetail.displayId || orderDetail.id}</span>
           </h1>
+          <span className="inline-flex rounded-full border border-[#ead2c2] bg-[#fff3ec] px-3 py-1 text-xs font-bold text-[#a84d25]">{t(`orders.${({ New: 'new', Accepted: 'accepted', Preparing: 'preparing', Ready: 'ready', 'Out for delivery': 'outForDelivery', Delivered: 'delivered', Canceled: 'canceled', Modified: 'modified' })[orderDetail.status] || 'detail.unknown'}`, { defaultValue: orderDetail.status })}</span>
           <OrderOfferBadge orderId={orderDetail.rawId || decodedOrderId}/><p className="m-0 text-[12px] font-semibold text-[#8a7a6d]">
             {orderDetail.date} | {orderDetail.time}
           </p>
@@ -637,7 +638,7 @@ export default function OrderDetailPage() {
               </p>
             </div>
             <div className="rounded-full bg-[#fff1e8] px-3 py-1 text-[12px] font-extrabold text-[#cf6e38]">
-              {latestAdjustment.status || "PENDING"}
+              {modificationStatusLabel(latestAdjustment.status || "PENDING", (en, no) => /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language) ? no : en)}
             </div>
           </div>
 
@@ -727,7 +728,7 @@ export default function OrderDetailPage() {
               </p>
             </div>
             <div className="rounded-full bg-[#fff1e8] px-3 py-1 text-[12px] font-extrabold text-[#cf6e38]">
-              {pendingCustomerRequest.status || "PENDING"}
+              {modificationStatusLabel(pendingCustomerRequest.status || "PENDING", (en, no) => /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language) ? no : en)}
             </div>
           </div>
 
@@ -802,7 +803,7 @@ export default function OrderDetailPage() {
         </div>
       ) : null}
 
-      {!pendingCustomerRequest && recentCustomerRequest && !completedCustomerRequest && <section className="rounded-xl border border-[#e7ded5] bg-white p-4"><h2 className="text-[18px]! font-semibold">{t('orders.detail.latestCustomerRequest',{defaultValue:'Latest customer change request'})}</h2><p role="status" className="mt-2 inline-flex rounded-md bg-slate-700 px-3 py-1 text-[14px]! font-semibold text-white">{modificationStatusLabel(recentCustomerRequest.status,(en,no)=>/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language)?no:en)}</p><ModificationPriceReview request={recentCustomerRequest}/>{recentCustomerRequest.rejectionReason && <p className="mt-3 whitespace-pre-line text-[14px]!">{recentCustomerRequest.rejectionReason}</p>}</section>}
+      {!pendingCustomerRequest && recentCustomerRequest && !completedCustomerRequest && <section className="rounded-xl border border-[#e7ded5] bg-white p-4"><h2 className="text-[18px]! font-semibold">{/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language)?'Siste endringsforespørsel':'Latest customer change request'}</h2><p role="status" className="mt-2 inline-flex rounded-md bg-slate-700 px-3 py-1 text-[14px]! font-semibold text-white">{modificationStatusLabel(recentCustomerRequest.status,(en,no)=>/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language)?no:en)}</p><ModificationPriceReview request={recentCustomerRequest}/>{recentCustomerRequest.rejectionReason && <p className="mt-3 whitespace-pre-line text-[14px]!">{recentCustomerRequest.rejectionReason}</p>}</section>}
       {completedCustomerRequest && Number(recentCustomerRequest.outstandingGap)>0 && <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">{/^(no|nb|nn)/i.test(i18n.resolvedLanguage||i18n.language)?'Endringen er gjennomført, men betalingsopplysningene må kontrolleres. Kontakt kundestøtte.':'The change was applied, but the payment details need to be checked. Contact support.'}</p>}
       <div className="grid grid-cols-[minmax(0,1.45fr)_minmax(260px,0.95fr)] gap-3 max-[1180px]:grid-cols-1">
         <div className="flex flex-col gap-3">

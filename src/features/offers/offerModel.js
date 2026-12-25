@@ -11,6 +11,13 @@ export function validQuote(value, normalPrice) {
   const amount = moneyToOre(value), normal = moneyToOre(normalPrice);
   return amount !== null && normal !== null && amount > 0 && amount < normal;
 }
+export function quoteInputError(value, normalPrice) {
+  if (!/^\d*(?:[.,]\d{0,2})?$/.test(value) || /^[.,]/.test(value)) return 'format';
+  if (!value) return '';
+  const normalized = value.replace(',', '.').replace(/\.$/, '');
+  const amount = moneyToOre(normalized), normal = moneyToOre(normalPrice);
+  return amount !== null && normal !== null && amount >= normal ? 'limit' : '';
+}
 export function redactContact(message = '') {
   return String(message)
     .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, '[hidden]')

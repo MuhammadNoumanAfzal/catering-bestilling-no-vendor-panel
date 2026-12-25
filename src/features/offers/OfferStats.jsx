@@ -21,8 +21,9 @@ export default function OfferStats({ text, filter, onFilter }) {
     void update();
     const timer = setInterval(update, 5000);
     window.addEventListener('focus', update);
+    window.addEventListener('vendor-offers-updated', update);
     document.addEventListener('visibilitychange', update);
-    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', update); };
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', update); window.removeEventListener('vendor-offers-updated', update); document.removeEventListener('visibilitychange', update); };
   }, [attempt]);
 
   if (failed) return (

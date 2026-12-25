@@ -1,9 +1,9 @@
 import { formatMoney } from "../../../../utils/formatMoney.js";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { Package, Plus } from "lucide-react";
 import DetailPanel from "./DetailPanel";
-import OrderDetailModal from "../OrderDetailModal";
+import { uniqueMenuItems } from "../../utils/menuItems.js";
 
 
 
@@ -15,7 +15,6 @@ function formatAddonPrice(value, t) {
 export default function OrderItemsPanel({ orderItem, note, addOns, orderId, order }) {
   const { t, i18n } = useTranslation();
   const norwegian = /^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "");
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const rawItems = Array.isArray(order?.raw?.items) ? order.raw.items : [];
   const carts = Array.isArray(order?.raw?.orderCarts) ? order.raw.orderCarts : [];
   const items = rawItems.length ? rawItems.map((item, index) => ({
@@ -26,12 +25,12 @@ export default function OrderItemsPanel({ orderItem, note, addOns, orderId, orde
     quantity: item.quantity,
     guests: item.personCount,
     total: item.lineTotal,
-    dishes: Array.isArray(item.product?.menuItems) ? item.product.menuItems : (item.product?.menuItems?.edges || []).map(edge => edge?.node).filter(Boolean),
+    dishes: uniqueMenuItems(item.product?.menuItems),
   })) : carts.map((cart, index) => ({
     id: cart.id || index, name: cart.item?.name || cart.item?.title || t("orders.detail.item", { defaultValue: "Item" }),
     image: cart.item?.coverImage?.fileUrl, description: cart.item?.description,
     quantity: cart.quantity, guests: cart.personCount, total: cart.totalPriceWithTax,
-    dishes: Array.isArray(cart.item?.menuItems) ? cart.item.menuItems : (cart.item?.menuItems?.edges || []).map(edge => edge?.node).filter(Boolean),
+    dishes: uniqueMenuItems(cart.item?.menuItems),
   }));
   if (!items.length && orderItem?.name) items.push({ id: "fallback", name: orderItem.name, image: orderItem.image, description: orderItem.description, dishes: [] });
   const hasSpecialInstructions = Boolean(`${note ?? ""}`.trim());
@@ -61,7 +60,7 @@ export default function OrderItemsPanel({ orderItem, note, addOns, orderId, orde
             </article>
           ))}
           {!items.length && <p className="rounded-xl bg-[#faf7f4] p-4 text-sm text-[#786b61]">{t("orders.print.noItems", { defaultValue: "No items available." })}</p>}
-          <button className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg border border-[#e2c9b9] bg-white px-3 text-[13px] font-semibold text-[#b65d2f] hover:bg-[#fff6ef]" onClick={() => setIsModalOpen(true)} type="button">{t("orders.viewDetails", { defaultValue: "View Details" })}</button>
+          <Link className="inline-flex h-9 items-center justify-center rounded-lg border border-[#e2c9b9] bg-white px-3 text-[13px] font-semibold text-[#b65d2f] hover:bg-[#fff6ef]" to={`/orders/${encodeURIComponent(orderId)}/items`}>{t("orders.viewDetails", { defaultValue: "View Details" })}</Link>
         </div>
 
         {visibleAddOns.length > 0 ? (
@@ -118,14 +117,6 @@ export default function OrderItemsPanel({ orderItem, note, addOns, orderId, orde
         ) : null}
       </DetailPanel>
 
-      {isModalOpen ? (
-        <OrderDetailModal
-          order={order}
-          orderDetail={order}
-          orderId={orderId}
-          onClose={() => setIsModalOpen(false)}
-        />
-      ) : null}
     </>
   );
 }

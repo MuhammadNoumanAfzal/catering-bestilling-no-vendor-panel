@@ -13,13 +13,24 @@ export function isPendingModification(request) {
 
 export function modificationStatusLabel(status, text) {
  switch (String(status || '').toUpperCase()) {
-  case 'AWAITING_PAYMENT': return text('Awaiting payment confirmation', 'Venter på betalingsbekreftelse');
-  case 'PENDING': case 'PENDING_VENDOR_APPROVAL': return text('Awaiting your review', 'Venter på din vurdering');
-  case 'PENDING_CUSTOMER_APPROVAL': return text('Awaiting customer response', 'Venter på svar fra kunden');
+  case 'AWAITING_PAYMENT': return text('Awaiting payment', 'Venter på betaling');
+  case 'PENDING': case 'PENDING_VENDOR_APPROVAL': return text('Awaiting approval', 'Venter på godkjenning');
+  case 'PENDING_CUSTOMER_APPROVAL': return text('Awaiting customer approval', 'Venter på godkjenning fra kunden');
   case 'APPROVED': return text('Approved', 'Godkjent');
   case 'REJECTED': return text('Declined', 'Avslått');
   case 'CANCELLED': case 'CANCELED': case 'WITHDRAWN': return text('Withdrawn', 'Trukket tilbake');
   case 'EXPIRED': return text('Expired', 'Utløpt');
+  default: return text('Status unavailable', 'Status er ikke tilgjengelig');
+ }
+}
+
+export function paymentAdjustmentLabel(status, text) {
+ switch (String(status || '').trim().toUpperCase().replace(/[\s-]+/g, '_')) {
+  case 'SETTLED': return text('Settled', 'Oppgjort');
+  case 'NOT_REQUIRED': return text('Not required', 'Ikke nødvendig');
+  case 'AWAITING_PAYMENT': case 'AWAITING_REAUTHORIZATION': return text('Awaiting payment', 'Venter på betaling');
+  case 'PENDING': return text('Pending', 'Venter');
+  case 'FAILED': return text('Failed', 'Mislyktes');
   default: return text('Status unavailable', 'Status er ikke tilgjengelig');
  }
 }

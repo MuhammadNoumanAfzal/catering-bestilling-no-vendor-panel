@@ -7,6 +7,7 @@ import { mapVendorOrderDetail } from "../api/orderMappers";
 import { showVendorErrorAlert } from "../../../utils/vendorAlerts";
 import { printVendorOrder } from "../utils/printOrder";
 import { groupOrderDetailAddons } from '../utils/orderDetailAddons.js';
+import { uniqueMenuItems } from '../utils/menuItems.js';
 
 const statusToneClasses = {
   "is-new": "border border-[#bde3f9] bg-[#e3f4ff] text-[#1d70a2]",
@@ -123,9 +124,7 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
             selectedOptions: item?.selectedOptions || {},
             selectedAddons: Array.isArray(item?.selectedAddons) ? item.selectedAddons : [],
             specialInstructions: item?.specialInstructions || "",
-            menuItems: Array.isArray(item?.product?.menuItems)
-              ? item.product.menuItems
-              : (item?.product?.menuItems?.edges || []).map((e) => e?.node).filter(Boolean),
+            menuItems: uniqueMenuItems(item?.product?.menuItems),
           }))
         : carts.map((cart, index) => {
             const item = cart?.item || {};
@@ -141,7 +140,7 @@ export default function OrderDetailModal({ orderId, onClose, order, orderDetail 
               selectedOptions: {},
               selectedAddons: [],
               specialInstructions: "",
-              menuItems: item.menuItems || [],
+              menuItems: uniqueMenuItems(item.menuItems),
             };
           });
 

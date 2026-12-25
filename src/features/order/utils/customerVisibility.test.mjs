@@ -11,10 +11,11 @@ test("unaccepted orders never reveal contact details", () => {
 });
 
 test("accepted orders and later fulfillment stages reveal contact details", () => {
-  for (const status of ["ACCEPTED", "CONFIRMED", "PREPARING", "READY", "OUT_FOR_DELIVERY", "DELIVERED"]) {
+  for (const status of ["ACCEPTED", "CONFIRMED", "PREPARING", "PROCESSING", "READY_TO_DELIVER", "UPDATED", "READY", "OUT_FOR_DELIVERY", "DELIVERED"]) {
     assert.equal(canShowCustomerContact({ status }), true, status);
   }
   assert.equal(canShowCustomerContact({ status: "MODIFIED", statuses: [{ status: "CONFIRMED" }] }), true);
+  assert.equal(canShowCustomerContact({ status: "MODIFIED", fulfillmentStatus: "PROCESSING" }), true);
   assert.equal(canShowCustomerContact({ status: "CANCELLED", acceptedAt: "2026-10-22" }), true);
 });
 

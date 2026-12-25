@@ -1,6 +1,6 @@
 const ACCEPTED_STAGES = new Set([
-  "accepted", "confirmed", "confirm", "preparing", "inpreparation", "inkitchen",
-  "ready", "foodready", "foodisready", "readyfordispatch", "readyfordelivery",
+  "accepted", "confirmed", "confirm", "preparing", "processing", "inpreparation", "inkitchen",
+  "ready", "foodready", "foodisready", "readyfordispatch", "readyfordelivery", "readytodeliver", "updated",
   "outfordelivery", "intransit", "delivered", "completed", "complete",
 ]);
 
@@ -11,6 +11,7 @@ function acceptedStage(value) {
 export function canShowCustomerContact(order) {
   if (!order || order.customerDetailsVisible === false) return false;
   if (order.acceptedAt || order.confirmedAt) return true;
+  if (acceptedStage(order.fulfillmentStatus) || acceptedStage(order.delivery?.status)) return true;
   if (acceptedStage(order.status) || acceptedStage(order.statusLabel)) return true;
   return Array.isArray(order.statuses) && order.statuses.some((entry) => acceptedStage(entry?.status));
 }

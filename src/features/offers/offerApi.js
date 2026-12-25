@@ -31,6 +31,15 @@ export async function offerRequest(operation, variables={}) {
 }
 export function newIdempotencyKey() { return crypto.randomUUID(); }
 
+export async function fetchWaitingOfferCount() {
+ const data = await requestOfferGraphql(`query WaitingVendorOfferCount {
+  vendorOfferRequests(status:WAITING_FOR_VENDOR,page:1,pageSize:1) { totalCount }
+ }`, {});
+ const count = data?.vendorOfferRequests?.totalCount;
+ if (!Number.isInteger(count) || count < 0) throw new Error('Offer count unavailable');
+ return count;
+}
+
 export async function fetchOfferStats() {
  const root = isVendorApp ? 'vendorOfferRequests' : 'myOfferRequests';
  const data = await requestOfferGraphql(`query OfferRequestStats {

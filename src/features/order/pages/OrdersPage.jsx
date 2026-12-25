@@ -6,7 +6,6 @@ import OrderMetricCard from "../components/OrderMetricCard";
 import OrderPagination from "../components/OrderPagination";
 import OrdersTable from "../components/OrdersTable";
 import OrderTabs from "../components/OrderTabs";
-import OrderDetailModal from "../components/OrderDetailModal";
 import { getVendorDashboard } from "../../dashboard/api/dashboardApi";
 import {
   getVendorOrdersPage,
@@ -186,7 +185,6 @@ export default function OrdersPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const [selectedOrderForModal, setSelectedOrderForModal] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState("All Time");
   const [fromDate, setFromDate] = useState(() => {
     const date = new Date();
@@ -499,7 +497,7 @@ export default function OrdersPage() {
           return;
         }
 
-        setSelectedOrderForModal(row);
+        navigate(`/orders/${encodeURIComponent(row.rawId)}`);
         return;
       }
 
@@ -606,13 +604,6 @@ export default function OrdersPage() {
         totalPages={totalPages}
       />
 
-      {selectedOrderForModal ? (
-        <OrderDetailModal
-          order={selectedOrderForModal}
-          orderId={selectedOrderForModal.rawId}
-          onClose={() => setSelectedOrderForModal(null)}
-        />
-      ) : null}
     </section>
   );
 }

@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {modificationReviewAmounts,latestModification,isPendingModification} from './modificationReview.js';
+import {modificationReviewAmounts,latestModification,isPendingModification,modificationStatusLabel,paymentAdjustmentLabel} from './modificationReview.js';
+test('change request and payment adjustment states are readable in Norwegian',()=>{
+ const nb=(_en,no)=>no;
+ assert.equal(modificationStatusLabel('PENDING_CUSTOMER_APPROVAL',nb),'Venter på godkjenning fra kunden');
+ assert.equal(modificationStatusLabel('APPROVED',nb),'Godkjent');
+ assert.equal(paymentAdjustmentLabel('NOT REQUIRED',nb),'Ikke nødvendig');
+ assert.equal(paymentAdjustmentLabel('SETTLED',nb),'Oppgjort');
+});
 test('server-confirmed gross increases, decreases and unchanged totals are reviewed accurately',()=>{
  for(const [next,delta] of [[6000,2000],[60000,56000],[3000,-1000],[4000,0]])assert.deepEqual(modificationReviewAmounts({oldTotal:'4000',newTotal:String(next),priceDelta:String(delta)}),{oldTotal:4000,newTotal:next,delta,valid:true});
 });

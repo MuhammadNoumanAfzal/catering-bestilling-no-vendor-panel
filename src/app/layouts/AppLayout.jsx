@@ -1,4 +1,5 @@
 import { useOfferText } from '../../features/offers/offerText';
+import { fetchWaitingOfferCount, offersEnabled } from '../../features/offers/offerApi';
 import AgreementBanner from '../../features/agreements/AgreementBanner';
 import CommissionNotice from '../../features/commission/CommissionNotice';
 import NotificationPopover from "./NotificationPopover";
@@ -106,6 +107,7 @@ export default function AppLayout() {
     : `${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}`;
   const [profileImageUrl, setProfileImageUrl] = useState("");
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const [waitingOffersCount, setWaitingOffersCount] = useState(null);
   const [notificationItems, setNotificationItems] = useState([]);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
   const desktopNotificationRef = useRef(null);
@@ -117,6 +119,26 @@ export default function AppLayout() {
   const mobileProfileMenuRef = useRef(null);
   const searchRef = useRef(null);
   const profileInitials = getInitials(displayName);
+
+  useEffect(() => {
+    let active = true, inFlight = false;
+    setWaitingOffersCount(null);
+    if (!user?.id || !offersEnabled) return () => { active = false; };
+    const refresh = async () => {
+      if (!active || inFlight || document.visibilityState !== 'visible') return;
+      inFlight = true;
+      try { const count = await fetchWaitingOfferCount(); if (active) setWaitingOffersCount(count); }
+      catch { /* Preserve the last confirmed count during a temporary failure. */ }
+      finally { inFlight = false; }
+    };
+    void refresh();
+    const timer = window.setInterval(refresh, NOTIFICATION_POLL_INTERVAL_MS);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('vendor-offers-updated', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', refresh); window.removeEventListener('online', refresh); window.removeEventListener('vendor-offers-updated', refresh); document.removeEventListener('visibilitychange', refresh); };
+  }, [user?.id]);
 
   useEffect(() => {
     function handleEscape(event) { if (event.key === "Escape") setIsNotificationOpen(false); }
@@ -447,6 +469,7 @@ export default function AppLayout() {
                       <Icon size={14} />
                     </span>
                     <span className="min-w-0 flex-1 truncate">{displayLabel}</span>
+                    {to === "/offers" && offersEnabled && waitingOffersCount !== null && <span aria-label={offerText(`${waitingOffersCount} requests awaiting your reply`, `${waitingOffersCount} forespørsler venter på svar`)} className={`inline-flex min-w-[20px] items-center justify-center rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${active ? 'bg-[#c75f2e] text-white' : 'bg-white/18 text-white'}`}>{waitingOffersCount}</span>}
                     {labelKey === "layout.nav.notifications" && unreadNotificationsCount > 0 ? (
                       <span
                         className={[
@@ -738,6 +761,7 @@ export default function AppLayout() {
           >
             <div className="relative flex flex-col items-center">
               <Icon size={16} />
+              {to === "/offers" && offersEnabled && waitingOffersCount !== null && <span aria-label={offerText(`${waitingOffersCount} requests awaiting your reply`, `${waitingOffersCount} forespørsler venter på svar`)} className="absolute -right-2.5 -top-1.5 inline-flex min-w-[14px] h-[14px] items-center justify-center rounded-full bg-[#d86c3d] text-[8px] font-bold text-white px-0.5 leading-[14px] border border-white">{waitingOffersCount}</span>}
               {labelKey === "layout.nav.notifications" && unreadNotificationsCount > 0 && (
                 <span className="absolute -right-2.5 -top-1.5 inline-flex min-w-[14px] h-[14px] items-center justify-center rounded-full bg-[#d86c3d] text-[8px] font-bold text-white px-0.5 leading-[14px] border border-white">
                   {unreadNotificationsCount}

@@ -6,6 +6,7 @@ const graphqlRequest=({query,variables})=>executeProtectedGraphqlRequest(query,v
 const withBaseOptions=value=>({...value,confirmButtonColor:'#c65320'});
 
 import {MODIFICATION_WORKFLOW_QUERY,WITHDRAW_MODIFICATION,canWithdrawModification,modificationPaymentAvailable} from '../utils/modificationWorkflow.js';
+import {modificationStatusLabel,paymentAdjustmentLabel} from '../utils/modificationReview.js';
 const modificationRetryKey=(attempts,values)=>{const key=JSON.stringify(values);if(!attempts.has(key))attempts.set(key,crypto.randomUUID());return attempts.get(key);};
 
 import {dateTime} from '../../offers/offerFormat.js';
@@ -47,9 +48,9 @@ function SettlementContent({request:initialRequest,orderId}) {
   {order&&<dl className="mt-3 grid grid-cols-2 gap-3 text-[14px]!">{[['Held funds','Reservert beløp','authorizedAmount'],['Captured payment','Belastet beløp','capturedAmount'],['Refunded','Refundert','refundedAmount'],['Outstanding on current order','Utestående på gjeldende ordre','outstandingAmount']].map(([en,no,key])=><div key={key}><dt>{text(en,no)}</dt><dd className="font-semibold">{money(order[key])}</dd></div>)}</dl>}
   {error&&<p role="alert" className="mt-3 text-red-800">{error==='withdraw'?text('Withdrawal could not be confirmed. Refresh before retrying.','Tilbaketrekking kunne ikke bekreftes. Oppdater før du prøver igjen.'):text('Status could not be refreshed. Refresh before continuing.','Status kunne ikke oppdateres. Oppdater før du fortsetter.')} <button type="button" disabled={busy} onClick={refresh} className="underline">{text('Refresh','Oppdater')}</button></p>}
   {saved&&saved===request?.id?<p role="status" className="mt-3 text-green-800">{text('Change request withdrawn. The confirmed order remains unchanged.','Endringsforespørselen er trukket tilbake. Bekreftet ordre er uendret.')}</p>:request&&<>
-   <p role="status" className="mt-3 font-semibold">{text('Change request','Endringsforespørsel')}: {String(request.status||'').replaceAll('_',' ')}</p>
+   <p role="status" className="mt-3 font-semibold">{text('Change request','Endringsforespørsel')}: {modificationStatusLabel(request.status,text)}</p>
    {request.status!=='REJECTED'&&request.paymentAdjustmentState==='AWAITING_INITIAL_PAYMENT'&&<p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-[14px]! text-amber-950">{text('Changes applied. Initial payment for the updated order is still required.','Endringene er gjennomf\u00f8rt. Den oppdaterte bestillingen m\u00e5 fortsatt betales.')}</p>}
-   {request.status!=='REJECTED'&&request.paymentAdjustmentState&&request.paymentAdjustmentState!=='AWAITING_INITIAL_PAYMENT'&&<p className="mt-2 text-[14px]!">{text('Payment adjustment','Betalingsjustering')}: {request.paymentAdjustmentState.replaceAll('_',' ')}</p>}
+   {request.status!=='REJECTED'&&request.paymentAdjustmentState&&request.paymentAdjustmentState!=='AWAITING_INITIAL_PAYMENT'&&<p className="mt-2 text-[14px]!">{text('Payment adjustment','Betalingsjustering')}: {paymentAdjustmentLabel(request.paymentAdjustmentState,text)}</p>}
    {['PENDING','PENDING_VENDOR_APPROVAL','PENDING_CUSTOMER_APPROVAL','AWAITING_PAYMENT'].includes(request.status)&&<p className="mt-2 text-[14px]!">{text('The existing order remains in effect until this change is applied.','Din gjeldende ordre gjelder til endringen er gjennomført.')}</p>}
    {request.status!=='REJECTED'&&request.paymentAdjustmentState!=='AWAITING_INITIAL_PAYMENT'&&request.outstandingGap!=null&&<p className="mt-2 text-[14px]!">{text('Outstanding for proposed change','Utestående for foreslått endring')}: <strong>{money(request.outstandingGap)}</strong></p>}
    {request.status!=='REJECTED'&&request.paymentExpiresAt&&<p className="mt-2 text-[14px]!">{text('Payment deadline','Betalingsfrist')}: {dateTime(request.paymentExpiresAt,text)}</p>}

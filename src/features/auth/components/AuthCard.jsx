@@ -193,7 +193,7 @@ export default function AuthCard({
 
             {auxiliaryLinkLabel && auxiliaryLinkTo ? (
               <Link
-                className="type-para text-[#c85e2f] no-underline hover:text-[#a84720] hover:underline"
+                className="!text-[15px] !font-bold !text-[#c85f33] no-underline hover:!text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]"
                 to={auxiliaryLinkTo}
               >
                 {auxiliaryLinkLabel}
@@ -228,7 +228,7 @@ export default function AuthCard({
 
         {backLinkLabel && backLinkTo ? (
           <Link
-            className="type-para mt-[14px] block text-center text-[#c85e2f] no-underline hover:text-[#a84720] hover:underline"
+            className="mt-[14px] block text-center !text-[15px] !font-bold !text-[#c85f33] no-underline hover:!text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]"
             to={backLinkTo}
           >
             {backLinkLabel}
@@ -239,7 +239,7 @@ export default function AuthCard({
           <p className="type-para mt-[14px] block text-center text-[#29221d]">
             {footerText}{" "}
             {footerLinkLabel && footerLinkTo ? (
-              <Link className="mt-1 block whitespace-nowrap text-[#c85e2f] no-underline hover:text-[#a84720] hover:underline" to={footerLinkTo}>
+              <Link className="mt-1 block !text-[15px] !font-bold !text-[#c85f33] no-underline hover:!text-[#a84720] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c85f33]" to={footerLinkTo}>
                 {footerLinkLabel}
               </Link>
             ) : null}

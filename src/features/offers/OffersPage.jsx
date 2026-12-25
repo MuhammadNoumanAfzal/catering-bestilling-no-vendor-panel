@@ -74,6 +74,7 @@ function OfferWorkspace() {
     :await send();
    if(!alive.current)return;
    setData(previous=>mergeOfferUpdate(previous,result));
+   if(isVendorApp)window.dispatchEvent(new Event('vendor-offers-updated'));
    if(operation==='message')setMessage('');
    if(operation==='quote'){setPrice('');setValidityDays('5');setQuoteMessage('');}
    if(operation==='quote')void Swal.fire({icon:'success',titleText:text('Offer sent','Tilbud sendt'),text:formatMoney(result.quote?.pricePerPerson??extra.pricePerPerson,text)+text(' per person. The offer price and status have been updated.',' per person. Tilbudspris og status er oppdatert.'),confirmButtonText:text('Done','Ferdig'),confirmButtonColor:'#cf6e38',background:'#fffaf6',color:'#201b17'});
@@ -87,6 +88,7 @@ function OfferWorkspace() {
    } catch(err) {
    if(!alive.current)return;
    if(err.actionConfirmed){
+    if(isVendorApp)window.dispatchEvent(new Event('vendor-offers-updated'));
     setActionSaved(true);
     if(operation==='message')setMessage('');
     if(operation==='quote'){setPrice('');setValidityDays('5');setQuoteMessage('');}
