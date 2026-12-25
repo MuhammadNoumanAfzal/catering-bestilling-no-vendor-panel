@@ -162,6 +162,7 @@ export default function OrderAdjustmentPage() {
   const [pendingReplacementItem, setPendingReplacementItem] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [showAllSuggestions, setShowAllSuggestions] = useState(false);
+  const [expandAllSuggestions, setExpandAllSuggestions] = useState(false);
   const replacementSectionRef = useRef(null);
   const [menuSuggestionsError, setMenuSuggestionsError] = useState(false);
   const [menuSuggestionsLoading, setMenuSuggestionsLoading] = useState(true);
@@ -869,9 +870,9 @@ export default function OrderAdjustmentPage() {
                       </div>
                       {!modifiedItemIds.includes(item.id) && item.menuItems.length ? (
                         <div className="mt-3 border-t border-[#eee5de] pt-3">
-                          <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
-                            <span className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-[#1f1711]">{t("orders.adjustment.includedDishes", { defaultValue: "Included dishes" })}</span>
-                            <span className="text-[10px] font-semibold text-[#a18f81]">{t("orders.adjustment.selectDishHelp", { defaultValue: "Select a dish to request a change" })}</span>
+                          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[13px] font-extrabold uppercase tracking-[0.08em] text-[#1f1711]">{t("orders.adjustment.includedDishes", { defaultValue: "Included dishes" })}</span>
+                            <span className="text-[12px] font-semibold text-[#5a4d45]">{t("orders.adjustment.selectDishHelp", { defaultValue: "Select a dish to request a change" })}</span>
                           </div>
                           <div className="grid gap-3 sm:grid-cols-2">
                             {item.menuItems.map((menuItem, menuItemIndex) => {
@@ -906,17 +907,19 @@ export default function OrderAdjustmentPage() {
                                   </div>
 
                                   <div className="flex items-center justify-between gap-2 border-t border-[#f2e8e0] pt-2.5">
-                                    {isRequested ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => toggleMenuItemChange(item, menuItem)}
-                                        className="cursor-pointer text-[11px] font-bold text-[#bf4335] hover:underline"
-                                      >
-                                        {t("orders.remove", { defaultValue: "Remove" })}
-                                      </button>
-                                    ) : (
-                                      <span />
-                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => toggleMenuItemChange(item, menuItem)}
+                                      className={`cursor-pointer rounded-[8px] border px-3 py-1.5 text-[11px] font-bold transition ${
+                                        isRequested
+                                          ? "border-[#bf4335] bg-[#bf4335] text-white hover:bg-[#a63629]"
+                                          : "border-[#f0c9c4] bg-[#fff5f3] text-[#bf4335] hover:border-[#bf4335] hover:bg-[#ffebe8]"
+                                      }`}
+                                    >
+                                      {isRequested
+                                        ? t("orders.adjustment.undo", { defaultValue: "Undo" })
+                                        : t("orders.remove", { defaultValue: "Remove" })}
+                                    </button>
                                     <button
                                       className={`cursor-pointer rounded-[8px] border px-3 py-1.5 text-[11px] font-bold transition ${
                                         isRequested
@@ -998,7 +1001,7 @@ export default function OrderAdjustmentPage() {
                   id="suggestion-slider"
                   className="grid grid-cols-1 gap-3 min-[600px]:grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))]"
                 >
-                  {availableSuggestions.map((item) => (
+                  {(expandAllSuggestions ? availableSuggestions : availableSuggestions.slice(0, 4)).map((item) => (
                     <div
                       key={item.id}
                       className="flex min-w-0 flex-col rounded-[14px] border border-[#eadfd6] bg-white p-3 shadow-sm transition duration-200 hover:border-[#dca887] hover:shadow-md"
@@ -1040,6 +1043,20 @@ export default function OrderAdjustmentPage() {
                     </div>
                   ))}
                 </div>
+
+                {availableSuggestions.length > 4 ? (
+                  <div className="mt-3 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setExpandAllSuggestions((current) => !current)}
+                      className="cursor-pointer rounded-[10px] border border-[#efc5b1] bg-[#fff5ee] px-5 py-2 text-[12px] font-bold text-[#cf6e38] transition hover:border-[#cf6e38] hover:bg-[#cf6e38] hover:text-white"
+                    >
+                      {expandAllSuggestions
+                        ? (/^(no|nb|nn)/i.test(i18n.language) ? "Vis færre" : "Show less")
+                        : (/^(no|nb|nn)/i.test(i18n.language) ? `Se alle (${availableSuggestions.length})` : `See all (${availableSuggestions.length})`)}
+                    </button>
+                  </div>
+                ) : null}
 
                 {isSuggestionLoading || (showAllSuggestions && menuSuggestionsLoading) ? (
                   <div className="mt-2 text-[12px] font-semibold text-[#1f1711]">{t("orders.adjustment.loadingSuggestions", { defaultValue: "Loading suggestions..." })}</div>
