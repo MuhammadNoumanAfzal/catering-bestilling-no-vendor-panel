@@ -104,7 +104,7 @@ function buildRemovableItems(orderDetail) {
   const carts = Array.isArray(orderDetail?.raw?.orderCarts) ? orderDetail.raw.orderCarts : [];
 
   if (orderItems.length > 0) {
-    return orderItems.filter((item) => item?.hasMenuItems === true).map((item, index) => {
+    return orderItems.map((item, index) => {
       const product = item?.product || {};
       const selectedAddons = Array.isArray(item?.selectedAddons) ? item.selectedAddons : [];
       const addonsLabel = selectedAddons
@@ -128,7 +128,7 @@ function buildRemovableItems(orderDetail) {
     });
   }
 
-  return carts.filter((cart) => cart?.item?.hasMenuItems === true).map((cart, index) => {
+  return carts.map((cart, index) => {
     const item = cart?.item || {};
 
     return {
@@ -631,10 +631,10 @@ export default function OrderAdjustmentPage() {
 
       removedItemsJson = modifiedItems
         .map((item) => ({
-          productId: item.productId || item.backendId || item.id || null,
+          orderItemId: item.itemId || item.id || null,
           quantity: item.adjustmentQuantity,
         }))
-        .filter((item) => item.productId);
+        .filter((item) => item.orderItemId);
 
       addedItemsJson = suggestedList
         .filter((item) => !item.isCustomAlternative && !item.isMenuItemSuggestion)

@@ -156,16 +156,16 @@ function ItemCard({ item, norwegian, t }) {
           )}
 
           {item.description && (
-            <div className="rounded-[12px] border border-[#f0e5dc] bg-[#fffdfb] px-3.5 py-2.5">
+            <div className="rounded-[12px] border border-[#f0e5dc] border-l-4 border-l-[#cf6e38] bg-[#fffdfb] px-4 py-3">
               <button
                 type="button"
                 onClick={() => setShowDesc((prev) => !prev)}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 text-left text-[12px] font-bold text-[#cf6e38]"
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md text-left text-[12px] font-extrabold uppercase tracking-wider text-[#1f1711] outline-none transition hover:text-[#cf6e38] focus-visible:ring-2 focus-visible:ring-[#cf6e38]/30"
               >
                 <span>{norwegian ? "Beskrivelse" : "Description"}</span>
                 <ChevronDown
                   size={15}
-                  className={`transition-transform duration-200 ${
+                  className={`text-[#cf6e38] transition-transform duration-200 ${
                     showDesc ? "rotate-180" : ""
                   }`}
                 />
