@@ -18,7 +18,7 @@ export async function offerRequest(operation, variables={}) {
  const capabilities=await getOfferCapabilities(requestOfferGraphql);
  if(operation==='withdraw'&&!capabilities.withdraw){const error=new Error('Offer withdrawal is unavailable.');error.code='OFFER_WITHDRAWAL_UNAVAILABLE';throw error;}
  let document=documents[operation];
- if(capabilities.quoteTiming && ['detail','list'].includes(operation)) document=document.replace('quote { revision pricePerPerson expiresAt }','quote { revision pricePerPerson expiresAt startsAt isActive isScheduled }');
+ if(capabilities.quoteTiming && ['detail','list'].includes(operation)) document=document.replace('quote { revision pricePerPerson totalPrice discountAmount expiresAt }','quote { revision pricePerPerson totalPrice discountAmount expiresAt startsAt isActive isScheduled }');
  if(operation==='detail'){
   if(capabilities.withdraw)document=document.replace('canMessage canQuote canAccept canDecline','canMessage canQuote canAccept canDecline canWithdraw');
   if(capabilities.events)document=document.replace('checkoutSnapshot {','events { id type side text createdAt pricePerPerson status quoteRevision } checkoutSnapshot {');

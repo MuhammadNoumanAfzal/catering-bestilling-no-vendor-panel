@@ -47,6 +47,7 @@ const sidebarItems = [
   { labelKey: "layout.nav.notifications", defaultLabel: "Notifications", to: "/notifications", icon: Bell },
   { labelKey: "layout.nav.support", defaultLabel: "Support", to: "/support", icon: LifeBuoy },
   { labelKey: "layout.nav.agreement", defaultLabel: "Agreement", to: "/agreement", icon: FileCheck2 },
+  { labelKey: "layout.nav.guide", defaultLabel: "Vendor guide", to: "/support?tab=guide", icon: LifeBuoy },
   { labelKey: "layout.nav.settings", defaultLabel: "Settings", to: "/settings", icon: Settings },
 ];
 

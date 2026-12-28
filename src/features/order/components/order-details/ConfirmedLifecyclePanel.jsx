@@ -55,9 +55,11 @@ export default function ConfirmedLifecyclePanel({
   actions,
   onActionClick,
   onOrderAdjustmentClick,
+  onStatusSelect,
   currentStatus,
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isNo = /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language || "");
   const isCanceled = currentStatus === "Canceled" || currentStatus === "Reject";
   const canAdjustOrder = !isCanceled && getStageIndex(currentStatus) < getStageIndex("Delivered");
 
@@ -71,7 +73,17 @@ export default function ConfirmedLifecyclePanel({
           <p className="m-0 text-[11px] font-semibold text-[#8a7a6d]">
             {t("orders.detail.orderCanceledHelp", { defaultValue: "This order has been rejected or canceled." })}
           </p>
-        </div>
+          {canAdjustOrder && typeof onStatusSelect === "function" ? (
+          <button
+            className="flex w-full min-h-[34px] items-center justify-center gap-1.5 rounded-xl border border-[#f5c2be] bg-[#fff7f6] text-[12px] font-extrabold text-[#c83226] cursor-pointer hover:bg-[#ffecea] hover:border-[#dc2626]/40 transition active:scale-95"
+            onClick={() => onStatusSelect("Canceled")}
+            type="button"
+          >
+            <AlertTriangle size={13} className="text-[#c83226]" />
+            <span>{isNo ? "Kanseller bestilling" : "Cancel Order"}</span>
+          </button>
+        ) : null}
+      </div>
       ) : null}
 
       {/* Action CTA Buttons */}
@@ -108,6 +120,16 @@ export default function ConfirmedLifecyclePanel({
         ) : null}
 
 
+        {canAdjustOrder && typeof onStatusSelect === "function" ? (
+          <button
+            className="flex w-full min-h-[34px] items-center justify-center gap-1.5 rounded-xl border border-[#f5c2be] bg-[#fff7f6] text-[12px] font-extrabold text-[#c83226] cursor-pointer hover:bg-[#ffecea] hover:border-[#dc2626]/40 transition active:scale-95"
+            onClick={() => onStatusSelect("Canceled")}
+            type="button"
+          >
+            <AlertTriangle size={13} className="text-[#c83226]" />
+            <span>{isNo ? "Kanseller bestilling" : "Cancel Order"}</span>
+          </button>
+        ) : null}
       </div>
     </DetailPanel>
   );

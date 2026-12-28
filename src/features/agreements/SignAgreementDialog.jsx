@@ -119,7 +119,7 @@ export default function SignAgreementDialog({ agreement, onClose, onSigned }) {
         <header className="flex items-start justify-between border-b border-[#eee5dd] p-5">
           <div>
             <h2 className="text-xl font-bold">{ag("Sign the Vendor Agreement")}</h2>
-            <p className="mt-1 text-xs text-[#8d7969]">{ag("Version")}{agreement.version} / {agreement.companyName}
+            <p className="mt-1 text-xs text-[#8d7969]">{ag("Version")} {agreement.version} / {agreement.companyName}
             </p>
           </div>
           <button

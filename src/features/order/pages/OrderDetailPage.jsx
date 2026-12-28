@@ -1,4 +1,5 @@
 import PaymentLifecyclePanel from '../components/PaymentLifecyclePanel.jsx';
+import OrderSlaAndCancellationCard from '../components/OrderSlaAndCancellationCard.jsx';
 import ModificationSettlementNotice from '../components/ModificationSettlementNotice.jsx';
 import ModificationPriceReview from '../components/order-details/ModificationPriceReview';
 import { latestModification, isPendingModification, modificationDecisionAllowed, modificationStatusLabel } from '../utils/modificationReview.js';
@@ -44,13 +45,66 @@ function formatRequestValue(value, t) {
   return normalized || t("orders.detail.noChange", { defaultValue: "No change" });
 }
 
-function buildRequestFieldComparisons(request) {
+function buildRequestFieldComparisons(request, orderItems = []) {
   if (!request) {
     return [];
   }
 
+  const isNo = /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language || "");
   const currentSnapshot = request.currentSnapshot || {};
   const requestedChanges = request.requestedChanges || {};
+  const rawItems = Array.isArray(requestedChanges.items) ? requestedChanges.items : [];
+  const removedItems = Array.isArray(request.removedItems) ? request.removedItems : [];
+  const existingItems = Array.isArray(orderItems) ? orderItems : [];
+
+  const itemComparisons = [];
+  const removedIdSet = new Set(
+    removedItems.map((r) => String(r?.orderItemId || r?.productId || "")).filter(Boolean),
+  );
+
+  rawItems.forEach((entry, idx) => {
+    if (!entry || typeof entry !== "object") return;
+    const entryId = String(entry.orderItemId || entry.order_item_id || entry.id || "");
+    const entryProdId = String(entry.productId || entry.product_id || "");
+    const matched = existingItems.find(
+      (it) =>
+        (entryId && String(it.id) === entryId) ||
+        (entryProdId && String(it.productId || it.product?.id) === entryProdId),
+    );
+    const label = entry.productName || entry.name || matched?.productName || matched?.name || `Menu ${idx + 1}`;
+    const curGuests = Number(matched?.personCount || currentSnapshot.personCount || 0);
+    const reqGuests = Number(entry.personCount ?? entry.person_count ?? curGuests);
+    const isRemoved = entry.removed === true || Number(entry.quantity) === 0 || (entryId && removedIdSet.has(entryId));
+    if (isRemoved) {
+      itemComparisons.push({
+        id: `item-removed-${entryId || idx}`,
+        label,
+        current: curGuests > 0 ? `${curGuests} ${isNo ? "gjester" : "guests"}` : (isNo ? "Inkludert" : "Included"),
+        requested: isNo ? "Fjernet" : "Removed",
+      });
+    } else if (curGuests > 0 && reqGuests > 0 && curGuests !== reqGuests) {
+      itemComparisons.push({
+        id: `item-guests-${entryId || idx}`,
+        label,
+        current: `${curGuests} ${isNo ? "gjester" : "guests"}`,
+        requested: `${reqGuests} ${isNo ? "gjester" : "guests"}`,
+      });
+    }
+  });
+
+  removedItems.forEach((rem, idx) => {
+    const remId = String(rem?.orderItemId || "");
+    const alreadyAdded = itemComparisons.some((c) => c.id === `item-removed-${remId}`);
+    if (alreadyAdded) return;
+    const matched = existingItems.find((it) => remId && String(it.id) === remId);
+    const curGuests = Number(matched?.personCount || 0);
+    itemComparisons.push({
+      id: `item-removed-extra-${remId || idx}`,
+      label: rem?.name || matched?.productName || `Menu ${idx + 1}`,
+      current: curGuests > 0 ? `${curGuests} ${isNo ? "gjester" : "guests"}` : (isNo ? "Inkludert" : "Included"),
+      requested: isNo ? "Fjernet" : "Removed",
+    });
+  });
 
   const fields = [
     {
@@ -65,12 +119,16 @@ function buildRequestFieldComparisons(request) {
       current: currentSnapshot.eventTime,
       requested: requestedChanges.eventTime,
     },
-    {
-      id: "personCount",
-      label: i18n.t("orders.guests"),
-      current: currentSnapshot.personCount,
-      requested: requestedChanges.personCount,
-    },
+    ...(itemComparisons.length === 0
+      ? [
+          {
+            id: "personCount",
+            label: i18n.t("orders.guests"),
+            current: currentSnapshot.personCount,
+            requested: requestedChanges.personCount,
+          },
+        ]
+      : []),
     {
       id: "deliveryAddress",
       label: i18n.t("orders.deliveryAddress"),
@@ -103,9 +161,10 @@ function buildRequestFieldComparisons(request) {
     },
   ];
 
-  return fields.filter(
+  const diffFields = fields.filter(
     (field) => `${field.current ?? ""}`.trim() !== `${field.requested ?? ""}`.trim(),
   );
+  return [...itemComparisons, ...diffFields];
 }
 
 function getStatusFromActionLabel(label) {
@@ -315,11 +374,11 @@ export default function OrderDetailPage() {
     };
   }, [decodedOrderId, isResolvingRequest]);
 
-  async function updateOrderStatus(nextStatus, message) {
+  async function updateOrderStatus(nextStatus, message, note = "") {
     const payload = await updateVendorOrderStatus({
       id: orderDetail?.rawId || resolvedOrderId || decodedOrderId,
       status: getStatusMutationValue(nextStatus),
-      note: "",
+      note: note || "",
     });
 
     const updatedBackendStatus =
@@ -386,7 +445,7 @@ export default function OrderDetailPage() {
   const invoiceRevision=orderDetail.raw?.invoiceRevision;
   const canApproveRequest=modificationDecisionAllowed(pendingCustomerRequest,invoiceRevision,'approve');
   const canRejectRequest=modificationDecisionAllowed(pendingCustomerRequest,invoiceRevision,'reject');
-  const requestComparisons = buildRequestFieldComparisons(pendingCustomerRequest);
+  const requestComparisons = buildRequestFieldComparisons(pendingCustomerRequest, orderDetail.raw?.items);
   const latestAdjustment = Array.isArray(orderDetail.adjustments) ? orderDetail.adjustments[0] : null;
   const adjustmentNote = splitVendorAdjustmentNote(latestAdjustment?.vendorNote);
   const hasPendingVendorAdjustment = hasOpenVendorAdjustment(latestAdjustment);
@@ -546,12 +605,35 @@ export default function OrderDetailPage() {
       }
 
       if (/reject/i.test(action.label)) {
-        const result = await confirmOrderStatusAction(t("orders.reject", { defaultValue: "Reject order" }), orderDetail.displayId || orderDetail.id);
+        const isNo = /^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "nb");
+        const result = await Swal.fire({
+          icon: "warning",
+          title: isNo ? "Avvis bestilling?" : "Reject order?",
+          text: isNo
+            ? "Kunden får full refusjon og ser begrunnelsen din. Skriv inn en begrunnelse:"
+            : "The customer will receive a full refund and see your reason. Please enter a reason:",
+          input: "textarea",
+          inputPlaceholder: isNo ? "Skriv begrunnelse..." : "Enter reason...",
+          inputValidator: (v) =>
+            String(v || "").trim().length >= 3
+              ? undefined
+              : isNo
+                ? "Begrunnelse er påkrevd (minst 3 tegn)."
+                : "A reason is required (at least 3 characters).",
+          showCancelButton: true,
+          confirmButtonText: isNo ? "Avvis bestilling" : "Reject order",
+          cancelButtonText: isNo ? "Avbryt" : "Cancel",
+          confirmButtonColor: "#c94b2d",
+        });
         if (!result.isConfirmed) {
           return;
         }
 
-        await updateOrderStatus("Canceled", t("orders.orderRejected", { id: orderDetail.displayId || orderDetail.id, defaultValue: `Order ${orderDetail.displayId || orderDetail.id} rejected.` }));
+        await updateOrderStatus(
+          "Canceled",
+          t("orders.orderRejected", { id: orderDetail.displayId || orderDetail.id, defaultValue: `Order ${orderDetail.displayId || orderDetail.id} rejected.` }),
+          String(result.value || "").trim(),
+        );
         navigate("/orders");
       }
     } catch (error) {
@@ -569,14 +651,48 @@ export default function OrderDetailPage() {
       }
 
       const nextStatus = getStatusFromActionLabel(action.label);
-      const result = await confirmOrderStatusAction(action.label, orderDetail.displayId || orderDetail.id);
-      if (!result.isConfirmed) {
-        return;
+      let reasonNote = "";
+      if (nextStatus === "Canceled" || /reject|cancel|avvis|kanseller/i.test(action?.label || "")) {
+        const isNo = /^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "nb");
+        const isReject = /reject|avvis/i.test(action?.label || "");
+        const result = await Swal.fire({
+          icon: "warning",
+          title: isReject
+            ? (isNo ? "Avvis bestilling?" : "Reject order?")
+            : (isNo ? "Kanseller bestilling?" : "Cancel order?"),
+          text: isNo
+            ? "Advarsel: Kunden får 100 % refusjon og leverandørutbetaling blir 0 kr. Begrunnelse er påkrevd:"
+            : "Warning: The customer gets a 100% refund and vendor payout is 0 kr. A reason is required:",
+          input: "textarea",
+          inputPlaceholder: isNo ? "Skriv begrunnelse..." : "Enter reason...",
+          inputValidator: (v) =>
+            String(v || "").trim().length >= 3
+              ? undefined
+              : isNo
+                ? "Begrunnelse er påkrevd (minst 3 tegn)."
+                : "A reason is required (at least 3 characters).",
+          showCancelButton: true,
+          confirmButtonText: isReject
+            ? (isNo ? "Avvis bestilling" : "Reject order")
+            : (isNo ? "Bekreft kansellering" : "Confirm cancellation"),
+          cancelButtonText: isNo ? "Avbryt" : "Cancel",
+          confirmButtonColor: "#c94b2d",
+        });
+        if (!result.isConfirmed) {
+          return;
+        }
+        reasonNote = String(result.value || "").trim();
+      } else {
+        const result = await confirmOrderStatusAction(action.label, orderDetail.displayId || orderDetail.id);
+        if (!result.isConfirmed) {
+          return;
+        }
       }
 
       await updateOrderStatus(
         nextStatus,
         t("orders.statusUpdatedToAction", { id: orderDetail.displayId || orderDetail.id, action: action.label.toLowerCase(), defaultValue: `${orderDetail.displayId || orderDetail.id} updated to ${action.label.toLowerCase()}.` }),
+        reasonNote,
       );
     } catch (error) {
       await showVendorErrorAlert(
@@ -587,9 +703,37 @@ export default function OrderDetailPage() {
 
   async function handleManualStatusSelect(nextStatus) {
     try {
+      let reasonNote = "";
+      if (String(nextStatus || "").toLowerCase().includes("cancel")) {
+        const isNo = /^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "nb");
+        const result = await Swal.fire({
+          icon: "warning",
+          title: isNo ? "Kanseller bestilling?" : "Cancel order?",
+          text: isNo
+            ? "Advarsel: Hvis leverandøren kansellerer, får kunden 100 % refusjon og leverandørutbetaling blir 0 kr. Begrunnelse er påkrevd:"
+            : "Warning: If the vendor cancels, the customer gets a 100% refund and vendor payout is 0 kr. A reason is required:",
+          input: "textarea",
+          inputPlaceholder: isNo ? "Skriv begrunnelse..." : "Enter cancellation reason...",
+          inputValidator: (v) =>
+            String(v || "").trim().length >= 3
+              ? undefined
+              : isNo
+                ? "Begrunnelse er påkrevd (minst 3 tegn)."
+                : "A reason is required (at least 3 characters).",
+          showCancelButton: true,
+          confirmButtonText: isNo ? "Bekreft kansellering" : "Confirm cancellation",
+          cancelButtonText: isNo ? "Avbryt" : "Cancel",
+          confirmButtonColor: "#c94b2d",
+        });
+        if (!result.isConfirmed) {
+          return;
+        }
+        reasonNote = String(result.value || "").trim();
+      }
       await updateOrderStatus(
         nextStatus,
         t("orders.statusUpdatedToAction", { id: orderDetail.displayId || orderDetail.id, action: nextStatus.toLowerCase(), defaultValue: `${orderDetail.displayId || orderDetail.id} updated to ${nextStatus.toLowerCase()}.` }),
+        reasonNote,
       );
     } catch (error) {
       await showVendorErrorAlert(
@@ -727,8 +871,26 @@ export default function OrderDetailPage() {
                 {t("orders.detail.reviewRequestedChanges", { defaultValue: "Review the requested changes below, then approve or reject them." })}
               </p>
             </div>
-            <div className="rounded-full bg-[#fff1e8] px-3 py-1 text-[12px] font-extrabold text-[#cf6e38]">
-              {modificationStatusLabel(pendingCustomerRequest.status || "PENDING", (en, no) => /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language) ? no : en)}
+            <div className="flex flex-wrap items-center gap-2">
+              {pendingCustomerRequest.expiresOn ? (() => {
+                const ms = new Date(pendingCustomerRequest.expiresOn).getTime() - Date.now();
+                const isNo = /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language || "");
+                if (Number.isNaN(ms)) return null;
+                const mins = Math.max(0, Math.floor(ms / 60000));
+                const hrs = Math.floor(mins / 60);
+                const remMins = mins % 60;
+                const label = ms <= 0
+                  ? (isNo ? "Frist utløpt" : "Deadline expired")
+                  : (isNo ? `Svar innen: ${hrs}t ${remMins}m` : `Respond within: ${hrs}h ${remMins}m`);
+                return (
+                  <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[12px] font-bold text-amber-900">
+                    ⏱ {label}
+                  </span>
+                );
+              })() : null}
+              <div className="rounded-full bg-[#fff1e8] px-3 py-1 text-[12px] font-extrabold text-[#cf6e38]">
+                {modificationStatusLabel(pendingCustomerRequest.status || "PENDING", (en, no) => /^(no|nb|nn)/i.test(i18n.resolvedLanguage || i18n.language) ? no : en)}
+              </div>
             </div>
           </div>
 
@@ -845,6 +1007,11 @@ export default function OrderDetailPage() {
           )}
           <FinancialSummaryPanel summary={orderDetail.financialSummary} order={orderDetail} />
           <ModificationSettlementNotice orderId={orderDetail.raw?.id || orderId}/>
+          <OrderSlaAndCancellationCard
+            orderDetail={orderDetail}
+            pendingCustomerRequest={pendingCustomerRequest}
+            onDeadlineExpired={() => refreshOrderDetail({ silent: true }).catch(() => {})}
+          />
           {orderDetail.raw?.clientOrder?.id && <PaymentLifecyclePanel readOnly orderId={orderDetail.raw.clientOrder.id}/>}
         </aside>
       </div>

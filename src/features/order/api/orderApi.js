@@ -57,16 +57,31 @@ function mapVendorModificationRequest(request) {
     return null;
   }
 
+  let parsedRequestedChanges = request.requestedChanges;
+  if (typeof parsedRequestedChanges === "string") {
+    try {
+      parsedRequestedChanges = JSON.parse(parsedRequestedChanges);
+    } catch {
+      parsedRequestedChanges = {};
+    }
+  }
+  if (!parsedRequestedChanges || typeof parsedRequestedChanges !== "object") {
+    parsedRequestedChanges = {};
+  }
+
   const requestedAddress = flattenOrderAddressSnapshot(
-    request.proposedSnapshot?.deliveryAddress ?? request.requestedChanges?.deliveryAddress,
+    request.proposedSnapshot?.deliveryAddress ?? parsedRequestedChanges?.deliveryAddress,
   );
   const currentAddress = flattenOrderAddressSnapshot(request.currentSnapshot?.deliveryAddress);
 
   return {
     ...request,
     customerNote: request.customerNote || request.vendorNote || "",
+    rawRequestedChanges: parsedRequestedChanges,
     requestedChanges: {
-      ...(request.proposedSnapshot || request.requestedChanges || {}),
+      ...parsedRequestedChanges,
+      ...(request.proposedSnapshot || {}),
+      items: parsedRequestedChanges.items || null,
       ...requestedAddress,
     },
     currentSnapshot: {

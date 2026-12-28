@@ -115,7 +115,7 @@ export default function VendorAgreementPage() {
           )}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="min-w-0 space-y-5">
-              {agreement.bodySections?.length > 0 && <nav className="agreement-contents" aria-label={ag("Contract contents")}><details><summary className="agreement-contents-toggle"><span className="agreement-eyebrow">{ag("IN THIS AGREEMENT")}</span><span>{agreement.bodySections.length}{" " + ag("sections") + " "}<ArrowDown size={13}/></span></summary><div className="agreement-contents-links">{agreement.bodySections.map((section,index)=><a key={index} href={"#agreement-clause-"+index}><span>{String(index+1).padStart(2,"0")}</span>{agreementSectionLabel(section.heading)}</a>)}</div></details></nav>}
+              {agreement.bodySections?.length > 0 && <nav className="agreement-contents" aria-label={ag("Contract contents")}><details><summary className="agreement-contents-toggle"><span className="agreement-eyebrow">{ag("IN THIS AGREEMENT")}</span><span>{agreement.bodySections.length}{" " + ag("sections") + " "}<ArrowDown size={13}/></span></summary><div className="agreement-contents-links">{agreement.bodySections.map((section,index)=>{const numMatch=String(section.heading||"").match(/^(\d+)\.\s*/);const badge=numMatch?String(numMatch[1]).padStart(2,"0"):"•";const cleanHeading=numMatch?String(section.heading).slice(numMatch[0].length):section.heading;return <a key={index} href={"#agreement-clause-"+index}><span>{badge}</span>{agreementSectionLabel(cleanHeading)}</a>;})}</div></details></nav>}
               <AgreementText agreement={agreement} />
               <AgreementTimeline agreement={agreement} />
             </div>

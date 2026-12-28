@@ -15,14 +15,14 @@ export default function AgreementProvider() {
   const refresh = useCallback(async () => {
     if (!agreementsEnabled) return;
     const request = ++generation.current;
-    setState((s) => ({ ...s, agreement: null, loading: true, error: "" }));
+    setState((s) => (s.agreement ? { ...s, error: "" } : { ...s, loading: true, error: "" }));
     try {
       const agreement = await agreementRequest("vendor");
       if (request === generation.current)
         setState({ agreement, loading: false, error: "" });
     } catch (e) {
       if (request === generation.current)
-        setState({ agreement: null, loading: false, error: e.message });
+        setState((s) => ({ ...s, loading: false, error: e.message }));
     }
   }, []);
   const cancel = useCallback(() => {

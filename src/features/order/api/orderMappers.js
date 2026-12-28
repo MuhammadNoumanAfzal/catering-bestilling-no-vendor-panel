@@ -498,6 +498,11 @@ function buildFinancialSummary(order) {
 }
 
 function resolveOrderStatus(node) {
+  const directStatus = normalizeBackendStatus(node?.status || node?.statusLabel);
+  if (directStatus === "Canceled" || directStatus === "Delivered") {
+    return directStatus;
+  }
+
   const statuses = Array.isArray(node?.statuses) ? node.statuses : [];
   const latestStatus = [...statuses]
     .filter((entry) => normalizeString(entry?.status))
@@ -738,6 +743,11 @@ export function mapVendorOrderNode(node) {
     paidAmount: node?.paidAmount ?? null,
     paymentReceivedAt: node?.paymentReceivedAt || "",
     paymentMethod: node?.paymentMethod || "",
+    vendorAnswerDeadline: node?.vendorAnswerDeadline || null,
+    expectedPayoutDate: node?.expectedPayoutDate || null,
+    cancellationSummary: node?.cancellationSummary || null,
+    cancellationReason: node?.cancellationReason || "",
+    cancelledAt: node?.cancelledAt || null,
     displayId,
     version: toNumber(node?.version, 0),
     id: normalizeString(node?.id),
@@ -973,6 +983,11 @@ export function mapVendorOrderDetail(data, orderId) {
     paidAmount: node?.paidAmount ?? null,
     paymentReceivedAt: node?.paymentReceivedAt || "",
     paymentMethod: node?.paymentMethod || "",
+    vendorAnswerDeadline: node?.vendorAnswerDeadline || null,
+    expectedPayoutDate: node?.expectedPayoutDate || null,
+    cancellationSummary: node?.cancellationSummary || null,
+    cancellationReason: node?.cancellationReason || "",
+    cancelledAt: node?.cancelledAt || null,
     displayId,
     version: toNumber(node?.version, 0),
     id: normalizeString(node?.id || orderId),

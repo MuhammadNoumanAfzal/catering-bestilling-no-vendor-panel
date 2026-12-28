@@ -93,7 +93,7 @@ export function AgreementText({ agreement }) {
   useAgreementLanguage();
   return (
     <article className="agreement-contract min-w-0 rounded-2xl border border-[#e7dfd7] bg-white p-6 sm:p-8">
-      <p className="text-xs uppercase tracking-widest text-[#9c806a]">{ag("Version")}{agreement.version}
+      <p className="text-xs uppercase tracking-widest text-[#9c806a]">{ag("Version")} {agreement.version}
       </p>
       <h2 className="mt-3 text-2xl font-bold text-[#302923]">
         {agreement.title}

@@ -77,7 +77,7 @@ function OfferWorkspace() {
    if(isVendorApp)window.dispatchEvent(new Event('vendor-offers-updated'));
    if(operation==='message')setMessage('');
    if(operation==='quote'){setPrice('');setValidityDays('5');setQuoteMessage('');}
-   if(operation==='quote')void Swal.fire({icon:'success',titleText:text('Offer sent','Tilbud sendt'),text:formatMoney(result.quote?.pricePerPerson??extra.pricePerPerson,text)+text(' per person. The offer price and status have been updated.',' per person. Tilbudspris og status er oppdatert.'),confirmButtonText:text('Done','Ferdig'),confirmButtonColor:'#cf6e38',background:'#fffaf6',color:'#201b17'});
+   if(operation==='quote')void Swal.fire({icon:'success',titleText:text('Offer sent','Tilbud sendt'),text:extra.totalPrice||result.quote?.totalPrice?formatMoney(result.quote?.totalPrice??extra.totalPrice,text)+text(' total. The offer price and status have been updated.',' totalt. Tilbudspris og status er oppdatert.'):formatMoney(result.quote?.pricePerPerson??extra.pricePerPerson,text)+text(' per person. The offer price and status have been updated.',' per person. Tilbudspris og status er oppdatert.'),confirmButtonText:text('Done','Ferdig'),confirmButtonColor:'#cf6e38',background:'#fffaf6',color:'#201b17'});
    else if(isVendorApp)void showVendorSuccessToast(operation==='withdraw'?text('Offer withdrawn','Tilbud trukket tilbake'):operation==='decline'?text('Request declined','Foresp\u00f8rsel avsl\u00e5tt'):text('Message sent','Melding sendt'));
    if(operation==='accept') {
     if(result.orderId){navigate((result.status==='ORDERED'?'/orders/':'/payment/')+encodeURIComponent(result.orderId));return;}
@@ -109,12 +109,12 @@ function OfferWorkspace() {
   const requestRevision=request.revision;
   const decision=await Swal.fire({
    titleText:text('Accept requested price?', 'Godta \u00f8nsket pris?'),
-   text:text('Send an offer for '+formatMoney(quote.pricePerPerson,text)+' per person?', 'Send et tilbud p\u00e5 '+formatMoney(quote.pricePerPerson,text)+' per person?'),
-   input:'number',inputLabel:text('Valid for (1?30 days)','Gyldig i (1?30 dager)'),inputAttributes:{min:'1',max:'30',step:'1',inputmode:'numeric'},inputValue:'5',
+   text:quote.totalPrice?text('Send an offer for '+formatMoney(quote.totalPrice,text)+' total?', 'Send et tilbud p\u00e5 '+formatMoney(quote.totalPrice,text)+' totalt?'):text('Send an offer for '+formatMoney(quote.pricePerPerson,text)+' per person?', 'Send et tilbud p\u00e5 '+formatMoney(quote.pricePerPerson,text)+' per person?'),
+   input:'select',inputOptions:{'3':`3 ${text('days','dager')}`,'5':`5 ${text('days','dager')}`,'7':`7 ${text('days','dager')}`},inputLabel:text('Valid for (3, 5, or 7 days)','Gyldig i (3, 5 eller 7 dager)'),inputValue:'5',
    showCancelButton:true,confirmButtonText:text('Send offer', 'Send tilbud'),cancelButtonText:text('Cancel','Avbryt'),
    confirmButtonColor:'#cf6e38',background:'#fffaf6',color:'#201b17',reverseButtons:true,
    preConfirm:value=>{
-    if(!validOfferDuration(value)){Swal.showValidationMessage(text('Enter a whole number from 1 to 30 days.','Skriv et heltall fra 1 til 30 dager.'));return false;}
+    if(!validOfferDuration(value)){Swal.showValidationMessage(text('Choose 3, 5, or 7 days.','Velg 3, 5 eller 7 dager.'));return false;}
     const input=requestedPriceQuote(request,quoteExpiresAt(value));
     if(!input){Swal.showValidationMessage(text('This request can no longer receive an offer.','Denne forespurselen kan ikke lenger motta et tilbud.'));return false;}
     return input;
@@ -129,8 +129,26 @@ function OfferWorkspace() {
  }
  async function declineRequest(){
   if(pending.current)return;
-  const decision=await confirmVendorAction({title:text('Reject this request?','Avsl\u00e5 foresp\u00f8rselen?'),text:text('The customer will see that this request has been declined.','Kunden vil se at foresp\u00f8rselen er avsl\u00e5tt.'),confirmButtonText:text('Reject request','Avsl\u00e5 foresp\u00f8rsel'),cancelButtonText:text('Keep request','Behold foresp\u00f8rsel'),icon:'warning'});
-  if(decision.isConfirmed&&alive.current)void act('decline');
+  const decision=await Swal.fire({
+   titleText:text('Reject this request?','Avsl\u00e5 foresp\u00f8rselen?'),
+   text:text('The customer will see that this request has been declined and any reason you provide.','Kunden vil se at foresp\u00f8rselen er avsl\u00e5tt samt eventuell begrunnelse.'),
+   input:'textarea',
+   inputLabel:text('Reason (optional)','Begrunnelse (valgfritt)'),
+   inputPlaceholder:text('Explain why you cannot accept this request...','Forklar hvorfor du ikke kan gi tilbud...'),
+   inputAttributes:{maxlength:'500'},
+   showCancelButton:true,
+   confirmButtonText:text('Reject request','Avsl\u00e5 foresp\u00f8rsel'),
+   cancelButtonText:text('Keep request','Behold foresp\u00f8rsel'),
+   confirmButtonColor:'#b91c1c',
+   background:'#fffaf6',
+   color:'#201b17',
+   reverseButtons:true,
+   icon:'warning',
+  });
+  if(decision.isConfirmed&&alive.current){
+   const reason=String(decision.value||'').trim();
+   void act('decline',reason?{reason}:{});
+  }
  }
  const current=isOfferCurrent(request,now),permissions=request&&['DECLINED','EXPIRED','CLOSED','ORDERED'].includes(request.status)?{}:request?.permissions||{};
  const closed=Boolean(request&&['DECLINED','EXPIRED','CLOSED','ORDERED'].includes(request.status));

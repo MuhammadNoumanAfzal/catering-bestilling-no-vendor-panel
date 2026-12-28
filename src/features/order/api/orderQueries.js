@@ -199,6 +199,11 @@ export const GET_VENDOR_ORDER_DETAIL_QUERY = `
       paymentMethod
       orderNumber
       status
+      vendorAnswerDeadline
+      expectedPayoutDate
+      cancellationSummary
+      cancellationReason
+      cancelledAt
       hasPendingVendorAdjustment
       pendingVendorAdjustment {
         id
@@ -389,6 +394,16 @@ export const GET_VENDOR_ORDER_MODIFICATION_REQUESTS_QUERY = `
       requestedBy
       createdOn
       resolvedOn
+      expiresOn
+      requestedChanges {
+        items
+      }
+      removedItems {
+        orderItemId
+        productId
+        name
+        quantity
+      }
       oldTotal
       newTotal
       priceDelta

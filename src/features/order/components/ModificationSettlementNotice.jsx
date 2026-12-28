@@ -1,4 +1,4 @@
-﻿import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import Swal from 'sweetalert2';
 import {executeProtectedGraphqlRequest} from '../../../app/api/protectedGraphqlClient';
@@ -56,11 +56,11 @@ function SettlementContent({request:initialRequest,orderId}) {
    {request.status!=='REJECTED'&&request.paymentExpiresAt&&<p className="mt-2 text-[14px]!">{text('Payment deadline','Betalingsfrist')}: {dateTime(request.paymentExpiresAt,text)}</p>}
    {paymentReady&&<p role="status" className="mt-3 text-amber-900">{text("Awaiting customer payment. Confirmed terms remain unchanged until payment is verified.","Venter p\u00e5 kundens betaling. Bekreftede vilk\u00e5r beholdes til betalingen er bekreftet.")}</p>}
    {request.status==='AWAITING_PAYMENT'&&!modificationPaymentAvailable(request)&&<p className="mt-2 text-amber-900">{text('Payment is unavailable or its deadline has passed. Refresh or contact support.','Betaling er utilgjengelig eller fristen er utløpt. Oppdater eller kontakt kundestøtte.')}</p>}
-   {['PENDING','PENDING_VENDOR_APPROVAL','PENDING_CUSTOMER_APPROVAL','AWAITING_PAYMENT'].includes(request.status)&&request.canWithdraw===false&&request.withdrawalIneligibilityReason&&<p className="mt-2 text-[14px]!">{request.withdrawalIneligibilityReason}</p>}
+   {['PENDING','PENDING_VENDOR_APPROVAL','PENDING_CUSTOMER_APPROVAL','AWAITING_PAYMENT'].includes(request.status)&&request.canWithdraw===false&&request.withdrawalIneligibilityReason&&<p className="mt-2 text-[14px]!">{request.withdrawalIneligibilityReason.trim()==='Kun kunden som sendte forespørselen kan trekke den tilbake.'?text('Only the customer who submitted the request can withdraw it.','Kun kunden som sendte forespørselen kan trekke den tilbake.'):request.withdrawalIneligibilityReason}</p>}
    {request.appliedAt&&<p className="mt-2 text-[14px]!">{text('Changes applied','Endringer gjennomført')}: {dateTime(request.appliedAt,text)}</p>}
    {!error&&canWithdrawModification(request,order?.invoiceRevision,'VENDOR')&&<button type="button" disabled={busy} onClick={withdraw} className="mt-3 block rounded-lg border border-[#b7491b] px-4 py-2 font-semibold text-[#b7491b] disabled:opacity-50">{busy?text('Saving…','Lagrer…'):text('Withdraw change request','Trekk tilbake endringsforespørsel')}</button>}
   </>}
   {order?.modificationCutoff&&<p className="mt-3 text-[14px]!">{text('Modification deadline','Endringsfrist')}: {dateTime(order.modificationCutoff,text)}</p>}
-  {order?.canModify===false&&order.modificationIneligibilityReason&&<p className="mt-2 text-[14px]!">{order.modificationIneligibilityReason}</p>}
+  {order?.canModify===false&&order.modificationIneligibilityReason&&<p className="mt-2 text-[14px]!">{order.modificationIneligibilityReason.trim()==='Det foreligger allerede en ventende endringsforespørsel for denne bestillingen.'?text('There is already a pending change request for this order.','Det foreligger allerede en ventende endringsforespørsel for denne bestillingen.'):order.modificationIneligibilityReason}</p>}
  </section>;
 }
