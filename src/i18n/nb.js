@@ -112,7 +112,7 @@ export default {
     medium: "Middels",
     strong: "Sterk",
     login: {
-      title: "Velkommen tilbake",
+      title: "Velkommen",
       subtitle: "Logg inn for å administrere cateringvirksomheten din",
       emailHelp: "Bruk e-postadressen som er knyttet til kontoen din.",
       passwordPlaceholder: "Skriv inn passordet ditt",
