@@ -590,6 +590,7 @@ export function buildPayoutProfileInput(settings) {
     bankName: normalizeString(settings.payoutProfile?.bankName).trim(),
     accountNumber: normalizeString(settings.payoutProfile?.accountNumber).trim(),
     city: normalizeString(settings.payoutProfile?.city).trim(),
+    postalCode: normalizeString(settings.payoutProfile?.postalCode).trim(),
   };
 }
 
