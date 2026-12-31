@@ -589,6 +589,7 @@ export function buildPayoutProfileInput(settings) {
     accountHolderName: normalizeString(settings.payoutProfile?.accountHolderName).trim(),
     bankName: normalizeString(settings.payoutProfile?.bankName).trim(),
     accountNumber: normalizeString(settings.payoutProfile?.accountNumber).trim(),
+    city: normalizeString(settings.payoutProfile?.city).trim(),
   };
 }
 
