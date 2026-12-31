@@ -315,7 +315,7 @@ export default function MenuPage() {
             className="mt-4 flex min-h-16 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[#d6ccc4] bg-white p-5 text-sm font-semibold text-[#a34e26] hover:bg-[#faf7f4]"
             onClick={group.type === "singleProducts" ? handleCreateSingleProduct : group.type === "addOns" ? handleCreateAddOn : openFreshCreateMenu}>
             <Plus size={20} aria-hidden="true" className="shrink-0" />
-            {t(group.type === "singleProducts" ? "menu.createSingleProduct" : group.type === "addOns" ? "menu.createAddOns" : "menu.createMenu")}
+            {t(group.type === "singleProducts" ? "menu.createSingleProduct" : group.type === "addOns" ? "menu.createAddOns" : "menu.createMenu").replace(/^\+\s*/, "")}
           </button>
         </section>
       ))}

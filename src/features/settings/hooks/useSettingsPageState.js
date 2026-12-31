@@ -1129,7 +1129,7 @@ export default function useSettingsPageState() {
     if (!value) {
       return {
         filledBars: 0,
-        label: "Add a stronger password to secure your account.",
+        label: i18n.t("settings.passwordStrengthPrompt", { defaultValue: "Add a stronger password to secure your account." }),
         tone: "neutral",
       };
     }

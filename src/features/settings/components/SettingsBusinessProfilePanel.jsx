@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { getCurrentYear, getTodayDateValue, sanitizeYearInput } from "../../../utils/dateValidation";
 
 function SettingsCuisineMultiSelect({ disabled, label, onChange, options = [], value = [] }) {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef(null);
   const selectedIds = Array.isArray(value) ? value : [];
@@ -46,7 +47,7 @@ function SettingsCuisineMultiSelect({ disabled, label, onChange, options = [], v
           type="button"
         >
           <span className={`truncate text-[12px] ${selectedOptions.length ? "font-medium text-[#201712]" : "text-[#b0a59b]"}`}>
-            {selectedOptions.length ? selectedOptions.map((option) => option.label).join(", ") : "Select cuisines"}
+            {selectedOptions.length ? selectedOptions.map((option) => option.label).join(", ") : t("settings.selectCuisines", { defaultValue: "Select cuisines" })}
           </span>
           <ChevronDown className={`shrink-0 text-[#7d7064] transition ${isOpen ? "rotate-180" : ""}`} size={14} />
         </button>
@@ -150,11 +151,11 @@ export default function SettingsBusinessProfilePanel({
                   value={settings.payoutProfile.city}
                 />
                 <SettingsTextField
-                  disabled
+                  disabled={disabled}
                   label={t("settings.postalCode", { defaultValue: "Postal Code" })}
-                  onChange={handleFieldChange("postalCode")}
+                  onChange={handleFieldChange("payoutProfile.postalCode")}
                   placeholder={t("settings.placeholders.postalCode", { defaultValue: "Enter postal code" })}
-                  value={settings.postalCode}
+                  value={settings.payoutProfile.postalCode || settings.postalCode}
                 />
               </div>
             </div>
@@ -248,7 +249,7 @@ export default function SettingsBusinessProfilePanel({
               <SettingsTextField disabled={disabled} label={t("settings.accountNumber", { defaultValue: "Account Number" })} onChange={handleFieldChange("payoutProfile.accountNumber")} placeholder={t("settings.placeholders.accountNumber", { defaultValue: "Enter account number" })} value={settings.payoutProfile.accountNumber} />
             </div>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#ecdccf] bg-[#fffdfb] px-4 py-3">
-              <div><p className="text-[13px] font-semibold text-[#201914]">{t("settings.payoutReview", { defaultValue: "Payout review" })}: {settings.payoutProfile.verificationStatus || t("settings.pendingReview", { defaultValue: "Pending review" })}</p><p className="mt-1 text-[12px] text-[#7a6d63]">{settings.payoutProfile.bankDetailsVerified ? t("settings.bankDetailsConfirmed", { defaultValue: "Bank details confirmed" }) : t("settings.waitingAdminConfirmation", { defaultValue: "Waiting for admin confirmation" })}</p></div>
+              <div><p className="text-[13px] font-semibold text-[#201914]">{t("settings.payoutReview", { defaultValue: "Payout review" })}: {(() => { const s = String(settings.payoutProfile.verificationStatus || "").toUpperCase(); if (s === "VERIFIED") return t("settings.payoutStatusVerified", { defaultValue: "Verified" }); if (s === "APPROVED") return t("settings.payoutStatusApproved", { defaultValue: "Approved" }); if (s === "REJECTED") return t("settings.payoutStatusRejected", { defaultValue: "Rejected" }); if (s === "PENDING" || s === "PENDING_REVIEW") return t("settings.pendingReview", { defaultValue: "Pending review" }); return settings.payoutProfile.verificationStatus || t("settings.pendingReview", { defaultValue: "Pending review" }); })()}</p><p className="mt-1 text-[12px] text-[#7a6d63]">{settings.payoutProfile.bankDetailsVerified ? t("settings.bankDetailsConfirmed", { defaultValue: "Bank details confirmed" }) : t("settings.waitingAdminConfirmation", { defaultValue: "Waiting for admin confirmation" })}</p></div>
               <button className="inline-flex h-10 items-center justify-center rounded-[12px] bg-[#d96e39] px-4 text-[12px] font-extrabold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={disabled || isSaving || !hasUnsavedChanges} onClick={handleSave} type="button">{isSaving ? t("settings.saving", { defaultValue: "Saving..." }) : t("settings.saveBankDetails", { defaultValue: "Save Bank Details" })}</button>
             </div>
           </SettingsSectionCard>
