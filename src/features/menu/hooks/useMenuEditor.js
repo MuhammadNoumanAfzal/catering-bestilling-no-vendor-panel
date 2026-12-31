@@ -66,7 +66,7 @@ function getDraftStorageKey(mode, menuId) {
 }
 
 function loadStoredMenuDraft(mode, menuId) {
-  if (typeof window === "undefined") {
+  if (typeof window === "undefined" || !menuId || mode === "create") {
     return null;
   }
 

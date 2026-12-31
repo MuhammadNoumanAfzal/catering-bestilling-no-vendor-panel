@@ -6,6 +6,18 @@ export async function downloadAgreementPdf(url, tab) {
  const signature=await blob.slice(0,5).text();
  if(signature!=='%PDF-')throw new Error('The document service did not return a PDF. Please try again.');
  const objectUrl=URL.createObjectURL(new Blob([blob],{type:'application/pdf'}));
- try{tab.location.replace(objectUrl);}catch(error){URL.revokeObjectURL(objectUrl);throw error;}
+ try{
+  if(tab && !tab.closed){
+   tab.location.replace(objectUrl);
+  }else{
+   const link=document.createElement('a');
+   link.href=objectUrl;
+   link.download='vendor-agreement.pdf';
+   link.rel='noopener noreferrer';
+   document.body.appendChild(link);
+   link.click();
+   link.remove();
+  }
+ }catch(error){URL.revokeObjectURL(objectUrl);throw error;}
  window.setTimeout(()=>URL.revokeObjectURL(objectUrl),300000);
 }

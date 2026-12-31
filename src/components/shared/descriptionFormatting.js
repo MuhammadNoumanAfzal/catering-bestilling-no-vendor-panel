@@ -8,7 +8,11 @@ export function descriptionContent(value) {
  return text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\r?\n/g,"<br>");
 }
 export function descriptionText(value) {
- const node=document.createElement("div");node.innerHTML=descriptionContent(value);
+ const raw = String(value || "")
+  .replace(/&lt;/gi, "<")
+  .replace(/&gt;/gi, ">")
+  .replace(/&amp;/gi, "&");
+ const node=document.createElement("div");node.innerHTML=descriptionContent(raw);
  for(const el of node.querySelectorAll("p,br,li,h2,h3,blockquote"))el.append(document.createTextNode(" "));
- return node.textContent.replace(/\s+/g," ").trim();
+ return node.textContent.replace(/<\/?[a-z][^>]*>/gi, " ").replace(/\s+/g," ").trim();
 }

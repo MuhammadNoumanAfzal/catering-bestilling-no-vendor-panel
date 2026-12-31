@@ -57,15 +57,25 @@ export async function agreementRequest(operation, variables = {}) {
   return data[root];
 }
 export async function downloadAgreement(id, kind) {
-  const tab = window.open('', '_blank');
-  if (!tab) throw new Error('Please allow pop-ups to open the agreement.');
-  tab.opener = null;
+  let tab = null;
   try {
-  const result = await agreementRequest("access", {
-    input: { agreementId: id, kind },
-  });
-  const url = safeDocumentUrl(result.url);
-  if (!url) throw new Error("A secure document link is not available.");
-  await downloadAgreementPdf(agreementDocumentLanguage(url, i18n.resolvedLanguage || i18n.language), tab);
-  } catch (error) { tab.close(); throw error; }
+    tab = window.open("", "_blank");
+    if (tab) tab.opener = null;
+  } catch {
+    tab = null;
+  }
+  try {
+    const result = await agreementRequest("access", {
+      input: { agreementId: id, kind },
+    });
+    const url = safeDocumentUrl(result.url);
+    if (!url) throw new Error(ag("A secure document link is not available."));
+    await downloadAgreementPdf(
+      agreementDocumentLanguage(url, i18n.resolvedLanguage || i18n.language),
+      tab,
+    );
+  } catch (error) {
+    if (tab && !tab.closed) tab.close();
+    throw error;
+  }
 }

@@ -824,7 +824,16 @@ export default function useSettingsPageState() {
         );
 
         if (!result.success) {
-          await showVendorErrorAlert(result.message || "Unable to save bank payout details.");
+          const isNo = /^(nb|no|nn)/i.test(i18n.resolvedLanguage || i18n.language || "nb");
+          const rawMsg = String(result.message || "");
+          const isAccountError = /account|iban|bban|mod.?11|digit|konto|number/i.test(rawMsg);
+          await showVendorErrorAlert(
+            isAccountError
+              ? isNo
+                ? "Ugyldig kontonummer. Skriv inn et gyldig norsk kontonummer (11 siffer)."
+                : "Wrong account number. Please enter a valid Norwegian bank account number (11 digits)."
+              : rawMsg || (isNo ? "Kunne ikke lagre bankdetaljer." : "Unable to save bank payout details."),
+          );
           return;
         }
 
@@ -858,7 +867,7 @@ export default function useSettingsPageState() {
               result.payoutProfile?.billingAddress || nextSettings.payoutProfile.billingAddress,
             city: result.payoutProfile?.city || nextSettings.payoutProfile.city,
             postalCode:
-              result.payoutProfile?.postalCode || nextSettings.payoutProfile.postalCode,
+              (() => { const pc = String(result.payoutProfile?.postalCode || nextSettings.payoutProfile.postalCode || "").trim(); return /^\d{1,4}$/.test(pc) ? pc.padStart(4, "0") : pc; })(),
             country: result.payoutProfile?.country || nextSettings.payoutProfile.country,
           },
         };

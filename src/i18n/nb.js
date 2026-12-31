@@ -203,7 +203,7 @@ export default {
     rules: { characters: "8+ tegn", uppercase: "1 stor bokstav", lowercase: "1 liten bokstav", number: "1 tall", symbol: "1 symbol" },
   },
   dashboard: {
-    title: "Oversikt", welcome: "Velkommen tilbake, {{name}}. Slik går det med virksomheten din i dag.", vendor: "Leverandør",
+    title: "Oversikt", welcome: "Velkommen, {{name}}. Slik går det med virksomheten din i dag.", vendor: "Leverandør",
     setup: "Oppsett av virksomhet", completeProfile: "Fullfør virksomhetsprofilen", profileDescription: "Fullfør de viktigste virksomhetsopplysningene slik at butikksiden virker pålitelig, oversikten blir komplett og kundene kan bestille med trygghet.",
     remaining: "Gjenstående punkter", finishSetup: "Fullfør oppsettet", setupNote: "Legg inn de manglende opplysningene én gang, så er virksomhetssiden klar for kundene.", completeDetails: "Fullfør virksomhetsopplysninger", more: "+{{count}} til",
     newOrders: "Nye bestillingsforespørsler", viewAll: "Vis alle", noNewOrders: "Ingen nye bestillingsforespørsler trenger en avgjørelse akkurat nå.", quickActions: "Rask tilgang til:", kitchenStatus: "Kjøkkenstatus", earnings: "Inntektsoversikt", reviews: "Anmeldelser", viewMore: "Vis mer", refreshing: "Oppdaterer oversikten …",
